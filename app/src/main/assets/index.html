@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+  /><title>خط فرار</title
+  ><style>
+    * {
+      box-sizing: border-box;
+      touch-action: none;
+      user-select: none;
+    }
+    body {
+      margin: 0;
+      background: #090c20;
+      color: white;
+      font:
+        16px Tahoma,
+        sans-serif;
+      overflow: hidden;
+    }
+    canvas,
+    #ui {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #ui {
+      background: linear-gradient(90deg, #050821f7, transparent 70%);
+      display: flex;
+      align-items: center;
+      justify-content: end;
+      padding: 4vw;
+    }
+    section {
+      width: min(385px, 45vw);
+      text-align: right;
+    }
+    h1 {
+      font: italic 1000 min(6vw, 10vh) / 0.85 Arial;
+      margin: 8px 0 16px;
+      letter-spacing: -0.055em;
+      text-align: left;
+    }
+    i {
+      color: #52fff1;
+    }
+    b {
+      color: #ffcf5b;
+    }
+    small {
+      color: #8bfff4;
+      letter-spacing: 2px;
+    }
+    button {
+      font: bold inherit;
+      font-family: inherit;
+      font-size: inherit;
+      color: white;
+      background: #192443de;
+      border: 1px solid #ffffff36;
+      border-radius: 12px;
+      padding: 10px;
+      cursor: pointer;
+      min-height: 43px;
+    }
+    button:active,
+    .on {
+      background: #188988;
+    }
+    button:disabled {
+      opacity: 0.45;
+    }
+    button.main {
+      background: #57fae6;
+      color: #061830;
+      font-weight: bold;
+      flex: 2;
+    }
+    .row {
+      display: flex;
+      gap: 7px;
+      margin: 7px 0;
+      align-items: center;
+    }
+    .row > * {
+      flex: 1;
+    }
+    p {
+      line-height: 1.7;
+      margin: 9px 0;
+    }
+    .panel {
+      background: #080e24c9;
+      padding: 12px;
+      border-right: 3px solid #ff5d45;
+      border-radius: 8px;
+    }
+    #dash {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        #080c21aa,
+        transparent 27%,
+        transparent 70%,
+        #050820bb
+      );
+    }
+    #dash button {
+      pointer-events: auto;
+      min-width: 58px;
+      min-height: 54px;
+      font-weight: bold;
+      background: #09163499;
+    }
+    #dash button.on {
+      background: #24aaae;
+    }
+    #dash .pad {
+      position: absolute;
+      bottom: 5%;
+      display: flex;
+      gap: 10px;
+      direction: ltr;
+    }
+    .pad button {
+      width: 10vw;
+      height: 16vh;
+      font-size: 21px;
+    }
+    #speed {
+      position: absolute;
+      left: 4%;
+      top: 4%;
+      font: italic bold 33px Arial;
+      direction: ltr;
+    }
+    #status {
+      position: absolute;
+      right: 3%;
+      top: 4%;
+      text-align: right;
+      line-height: 1.6;
+    }
+    #raceMap {
+      position:absolute; inset: auto 3% auto auto; top:calc(4% + min(80px, 21vh));
+      width:min(23vw,29vh,158px); height:min(23vw,29vh,158px);
+      border-radius:18%; background:#041323b8; border:1px solid #b3f4ff77;
+      box-shadow:0 3px 12px #0004; pointer-events:none;
+    }
+    #msg {
+      position: absolute;
+      top: 24%;
+      width: 100%;
+      text-align: center;
+      font-size: 28px;
+      text-shadow: 0 3px 9px black;
+    }
+    progress {
+      width: 28vw;
+      accent-color: #52fff1;
+      height: 9px;
+    }
+    #bar {
+      height: 6px;
+      background: #59ffe9;
+    }
+    #flash {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      box-shadow: inset 0 0 65px #ff3425;
+      opacity: 0;
+    }
+    @media (max-height: 450px) {
+      body {
+        font-size: 14px;
+      }
+      button {
+        padding: 5px;
+        min-height: 36px;
+      }
+      p {
+        margin: 5px 0;
+      }
+      h1 {
+        margin-bottom: 8px;
+      }
+      .panel {
+        padding: 6px;
+      }
+    }
+    @media (orientation: portrait) {
+      #ui {
+        align-items: start;
+        background: linear-gradient(#050821ee, transparent);
+        padding-top: 6vh;
+      }
+      section {
+        width: 100%;
+      }
+      h1 {
+        font-size: 11vw;
+      }
+      #status {
+        font-size: 13px;
+      }
+      #speed {
+        font-size: 24px;
+      }
+      .pad {
+        gap: 3px !important;
+      }
+      .pad button {
+        min-width: 14vw !important;
+        font-size: 16px;
+        height: 10vh;
+      }
+    }
+    body::after {content:'';position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 52%,transparent 48%,rgba(1,7,13,.36));}
+    #dash,#ui {z-index:2}
+    #panel {max-height:94vh;overflow-y:auto;touch-action:pan-y;padding:4px}
+    #panel * {touch-action:pan-y}
+    #dash .pad[hidden],#dash button[hidden]{display:none}
+    #dash [data-k=g]{border-color:#60ffe1;color:#80ffe8;background:#064439cc}
+    #dash [data-k=g].on{background:#138c73}
+    #dash [data-k=n]{position:absolute;bottom:24%;left:3%;color:#8eefff;width:12vw}
+    #dash [data-k=n].low{opacity:.5}
+    #dash .pad button{min-width: min(58px,19vw)}
+    #tiltGauge{position:absolute;bottom:8%;left:5%;width:22%;height:5px;background:#ffffff55;direction:ltr}
+    #needle{display:block;position:relative;width:12px;height:12px;top:-4px;border-radius:50%;background:#6affef}
+    .shop span{flex:1.6;font-size:.9em}
+    .swatches button{padding:5px;font-size:.85em;text-shadow:0 1px 4px black;color:white;box-shadow:inset 0 -22px 14px #04081388}
+    @media(max-height:470px){#ui{padding:1vw 3vw} #panel button{min-height:34px;padding:5px} #panel .row{margin:4px 0} #panel p{margin:4px 0} }
+    #cockpit{pointer-events:none;direction:ltr}
+    #dash .switches{position:absolute;top:max(12%,55px);left:2%;display:flex;gap:4px}
+    #dash .switches button{font-size:13px;min-height:32px;padding:5px 9px}
+    #dash{--diam:min(36vh,22vw,210px)}
+    #dash #helm{position:absolute;left:3%;bottom:4%;border:0;background:none;padding:0;width:var(--diam);height:var(--diam);filter:drop-shadow(1px 4px 5px #000a);-webkit-tap-highlight-color:transparent}
+    #helm svg,.foot svg{display:block;width:100%;height:100%}
+    #dash [data-k=n]{bottom:calc(6% + var(--diam));left:calc(3% + var(--diam)*.5);transform:translateX(-50%);min-height:34px;padding:6px;font:italic bold 16px Arial;letter-spacing:2px;border:1px solid #77ebff;background:linear-gradient(#14334c,#0b172b);border-radius:22px}
+    #dash .foot{align-items:end;gap:1.5vw}
+    #dash .foot button{min-width:0!important;border:none;padding:0;background:none;filter:drop-shadow(2px 6px 5px #020512);transition:transform .08s;transform-origin:top;transform:rotate(-6deg);width:min(13vw,24vh);height:min(17vw,23vh)}
+    #dash .foot #pedal{width:min(10vw,16vh);height:min(25vw,34vh);transform:rotate(6deg)}
+    #dash .foot button.on,#dash .foot #pedal.on{transform:translateY(6%) scale(.95,.9);filter:drop-shadow(0 0 9px var(--ink)) brightness(1.3)}
+    #dash .foot button.on svg{color:var(--ink)}
+    #ui.bay{padding:0;background:linear-gradient(90deg,#050a10ed,transparent 42%);direction:ltr}
+    .bay #panel{position:absolute;left:2vw;width:clamp(248px,30vw,365px);padding:14px;direction:rtl;background:#0b1019ed;border:1px solid #9ebfcd36;border-top:3px solid #ff653e;border-radius:5px;box-shadow:0 12px 36px #0006;font-size:14px}
+    .bay button{font-size:13px;min-height:36px;padding:7px 3px;border-radius:5px;background:#202d3b}
+    .bay button.on{background:#175557;border-color:#62e7d0}
+    .bay button.main{background:#57fae6;color:#061830}
+    .bay button.main:disabled{opacity:1;background:#243342;color:#c3d2de;cursor:default}
+    .bay .row h3{white-space:nowrap;flex:0 0 auto;font-size:17px}
+    .bay h3{font:italic 900 19px Arial;margin:0 auto 0 0;letter-spacing:1px}
+    .bay .row{gap:4px}.bay .shop{border-bottom:1px solid #ffffff14;padding-bottom:4px}
+    .bay .swatches button{min-height:40px;border:2px solid #ffffff40}.bay .swatches .on{border-color:white}
+    #orbit{display:none}.bay #orbit{display:block;position:absolute;inset:0;color:#eefaff;text-shadow:0 1px 4px black;text-align:center;padding-left:33vw;padding-top:91vh;cursor:grab;font-size:14px}
+    @media(orientation:portrait){#dash{--diam:35vw}#dash .foot #pedal{width:15vw;height:32vw}#dash .foot button{width:19vw;height:22vw}.bay #panel{width:96vw;bottom:2vh;max-height:46vh}.bay #orbit{padding:46vh 0 0}.bay#ui{background:none}}
+    .parts{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+    #panel .parts button{min-width:0;padding:2px 1px 4px;font-size:12px;line-height:1.55}
+    .parts img{display:block;width:100%;border-radius:3px;pointer-events:none}
+    .parts span{display:block;color:#adc4dd;font:11px monospace}.parts .on span{color:white}
+    .detail{padding:9px 0;line-height:1.85}.detail small{float:left;letter-spacing:1px}.detail em{color:#63efdc;font-style:normal}
+    @media(max-height:430px){.bay #panel{padding:7px;font-size:12px}.bay h3{margin:0}.detail{padding:2px;line-height:1.5}#panel .parts button{font-size:11px}.parts img{max-height:42px;object-fit:contain}}
+    .chips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:9px 0}.chips button{min-height:32px;padding:4px;border-radius:8px;text-shadow:0 1px 3px black;border:1px solid #ffffff44;box-shadow:inset 0 8px 10px #ffffff30,inset 0 -7px 10px #0004}.chips button.on{outline:2px solid white;outline-offset:1px;color:white}.spectrum{width:94%;appearance:none;background:linear-gradient(to right,red,yellow,lime,cyan,blue,magenta,red);direction:ltr;border-radius:10px;margin:12px 3%}.bay .row button{font-size:13px;padding:8px 4px}.bay .detail{line-height:1.9}
+    .arrow{display:inline-block;width:.64em;height:.64em;border:solid currentColor;border-width:3px 3px 0 0;transform:rotate(45deg);pointer-events:none}
+    .arrow.prev{transform:rotate(-135deg)}
+    #dash #arrows,.models,.models button{direction:ltr;flex-direction:row}
+    .models button,#arrows button{display:flex;justify-content:center;align-items:center;gap:5px;padding:4px}
+    #arrows button{font-size:29px}
+    #ui.hub{background:linear-gradient(90deg,#040b16fa,#081321ab 35%,transparent 78%)}
+    .hub #panel{width:min(420px,49vw);font-size:clamp(13px,1.9vw,16px)}
+    .hub header,.hub footer,.hub article>div{display:flex;align-items:center;justify-content:space-between;gap:6px}
+    .hub h1{font-size:min(5vw,8vh);margin:8px 0 12px}
+    .hub article{padding:12px;background:linear-gradient(110deg,#111827ed,#18283cef);border-right:4px solid coral;box-shadow:0 8px 24px #0004}
+    .hub strong{font-size:1.26em}.hub footer,.hub article>div{color:#c8d6e3;font-size:.87em}
+    .hub button{border-radius:3px;font-weight:bold}.hub button.main{background:#ff794a;color:#120c08}
+    .track{display:flex;gap:4px;margin:0 0 9px}.track span{height:4px;background:#687483;flex:1}.track .done{background:#52fff1}.track .active{background:coral}
+    .events{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:8px 0}.events button{padding:6px 2px;font-size:.9em}.events span,.events em,.styleItem span{display:block;font-size:.82em;color:#bcdae9;font-style:normal}.events .on{border-color:#ff8159;background:#622e21}.events button:disabled{opacity:.72;background:#111b27}
+    @media(orientation:portrait){.hub #panel{width:92vw}.hub h1{font-size:11vw}}
+    @media(max-height:420px){.hub h1{margin:5px 0}.hub article{padding:7px}.hub #panel{font-size:13px}.events button{line-height:1.35}}
+    .assignment{background:linear-gradient(100deg,#15253cf5,#080f1dfc);display:flex;align-items:center;gap:12px;border-right:4px solid var(--tint);font-size:.93em;line-height:1.65;margin-bottom:4px}
+    .assignment strong,.brief b{color:var(--tint)}.assignment img{width:clamp(55px,9vh,84px);clip-path:polygon(14% 0,100% 0,100% 100%,0 100%)}
+    .hub #panel:has(.city){width:100%;padding:0}.hub#ui:has(.city){background:#050d1bec;justify-content:center}
+    .city{width:min(91vw,163vh,1050px);margin:auto;font-size:clamp(13px,2.1vw,18px)}.board{display:grid;grid-template-columns:61% 39%;direction:ltr;margin-top:8px;background:#0c182b;border:1px solid #36485b}
+    .chart{position:relative;aspect-ratio:1.5;background-size:cover}.city footer{direction:rtl;padding:6px 12px;background:#071120}
+    .brief{direction:rtl;align-self:center;text-align:center;padding:6px;line-height:1.6}.brief img{display:block;margin:0 auto 5px;width:min(19vh,12vw);border-radius:6px;border-bottom:3px solid var(--tint)}.brief h3{margin:6px 0 0}.brief p{font-size:.86em;color:#c5d2e6}
+    #panel .node{position:absolute;transform:translate(-50%,-50%);width:clamp(34px,8vh,56px);aspect-ratio:1;min-height:0;padding:0;border:2px solid #abc1ce;border-radius:50%;background:#101924;color:#b9cada;box-shadow:0 3px 7px #000}.node.focus{outline:3px solid var(--tint);outline-offset:4px}#panel .ready{background:#ff8049;color:black;border-color:white}#panel .taken{background:#20e2d4;color:#071019}
+    #panel .styleItem{padding:3px;min-width:0;font-size:.92em}.styleItem img{width:100%;display:block;height:clamp(29px,8vh,49px);object-fit:contain;background:#070e1d;margin-bottom:3px}.styleItem:disabled{opacity:.78}
+    @media(orientation:portrait){.board{display:block}.brief img{width:17vw}.city{font-size:14px}.hub .city footer{font-size:11px}}
+    .hub h1{color:#f6faff;text-shadow:0 3px 16px #031020}.hub h1 i{text-shadow:0 0 20px #23f3df55}
+    .hub .track .active{box-shadow:0 0 10px #ff794a99}
+    @media(prefers-reduced-motion:no-preference){
+      @keyframes arrival{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
+      @keyframes reveal{from{opacity:.2;transform:translateY(7px)}to{opacity:1;transform:none}}
+      .hub h1,.assignment{animation:arrival .29s ease-out both}
+      .hub article,.brief,.styleItem img{animation:reveal .21s ease-out both}
+      .hub article{animation-delay:.07s}
+      #panel button:not(.node){transition:transform .12s,background-color .14s}
+      #panel button:not(.node):active{transform:scale(.965)}
+    }
+    @media(orientation:landscape) and (max-height:440px){.bay #panel .styleItem img{height:25px}.bay #panel .styleItem{line-height:1.28}.bay #panel .row:last-child{position:sticky;bottom:0;background:#0b1019;z-index:1}}
+    .brief button.duel{width:100%;margin-top:6px;color:var(--tint);border:1px solid currentColor;padding:7px}
+  </style>
+  <body>
+    <canvas id="view"></canvas>
+    <canvas id="cockpit" width="1600" height="800" hidden></canvas>
+    <div id="flash"></div>
+    <div id="dash" hidden>
+      <div id="surge" style="position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 58%,#0077fc25 81%,#58eeff80)"></div>
+      <div class="switches"><button onclick="interior=!interior">دوربین</button><button id="sound" aria-label="صدای موتور" onclick="soundSwitch()">🔇</button></div>
+      <div id="speed">
+        <span id="km"></span> <small style="font-size: 12px">KM/H</small>
+        <div id="bar"></div>
+      </div>
+      <div id="status"></div>
+      <canvas id="raceMap" width="320" height="320" aria-label="نقشه مسابقه؛ بازیکن فیروزه‌ای، رقبا نارنجی، ترافیک سفید، پلیس قرمز و آبی"></canvas>
+      <button
+        style="position: absolute; top: 3%; left: 47%; min-height: 38px"
+        onclick="pause()"
+      >
+        Ⅱ
+      </button>
+      <div id="msg"></div>
+      <div id="tiltGauge" hidden><i id="needle"></i></div>
+      <button data-k="n">N₂O</button>
+      <div id="arrows" class="pad" style="left: 3%">
+        <button data-k="l" aria-label="فرمان به چپ"><span class="arrow prev"></span></button><button data-k="r" aria-label="فرمان به راست"><span class="arrow"></span></button>
+      </div>
+      <button id="helm" aria-label="فرمان چرخشی"></button>
+      <div class="pad foot" style="right: 3%">
+        <button aria-label="ترمز" data-k="b" style="--ink:#ff533a"></button><button aria-label="گاز" id="pedal" data-k="g" style="--ink:#54ffe1"></button>
+      </div>
+    </div>
+    <div id="ui"><div id="orbit">↔ برای چرخش نما روی خودرو بکش</div><section id="panel">در حال آماده‌سازی مسیر…</section></div>
+    <script src="three.min.js"></script>
+    <script src="art.js"></script>
+    <script src="surfaces.js"></script>
+    <script src="studio.js"></script>
+    <script src="drive.js"></script>
+    <script src="photos.js"></script>
+    <script src="stock.js"></script>
+    <script src="aero.js"></script>
+    <script src="workshop.js"></script>
+    <script src="collection.js"></script>
+    <script src="district.js"></script>
+    <script src="posters.js"></script>
+    <script src="career.js"></script>
+    <script src="drivers.js"></script>
+    <script src="minimap.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>
