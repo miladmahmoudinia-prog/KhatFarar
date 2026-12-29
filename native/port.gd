@@ -66,6 +66,30 @@ func piece(col,s,lane,h,w,y,d,lit=false):
 	var basis=Basis(Vector3.UP,heading(s)).scaled_local(Vector3(w,y,d))
 	groups[col][0].append(Transform3D(basis,point(s,lane,h)))
 
+func waterfront(z,side):
+	# Tall pylons and paired stays, anchored on the barrier side of the deck.
+	var span=posmod(z,144)
+	if span==0:
+		piece("c96b46",z,side*10,14,1.8,28,2.4)
+		piece("fc673a",z,side*10,28.2,.46,.44,.46,true)
+		if side==1:
+			for height in [16,25]:
+				piece("c96b46",z,0,height,20,1.6,2)
+	elif span%12==0:
+		var tower=z-span+(144 if span>72 else 0)
+		var a=point(tower,side*10,24)
+		var b=point(z,side*9.75,.4)
+		var frame=Basis.looking_at(b-a,Vector3.UP).scaled_local(Vector3(.11,.11,a.distance_to(b)))
+		if not groups.has("ebd5b9"): groups["ebd5b9"]=[[],false]
+		groups["ebd5b9"][0].append(Transform3D(frame,(a+b)*.5))
+
+func tunnel(z,side):
+	piece("525964",z,side*10,4.4,1.1,9,5.4)
+	piece("149da4",z,side*9.4,2.2,.12,.32,5.4,true)
+	if side==1: piece("495260",z,0,9.1,22,.86,5.5)
+	piece("fff2cb",z,side*5,8.52,.38,.18,4.6,true)
+	if z%16==0: piece("344457",z,side*9.28,5,.31,7,.6)
+
 func build(index,length):
 	district=index
 	for c in get_children():
@@ -78,15 +102,21 @@ func build(index,length):
 	road.material_override.roughness=.235 if night else .62
 	road.material_override.metallic=.32 if night else .075
 	for sign_node in signs.get_children(): sign_node.queue_free()
-	env.background_energy_multiplier=.23 if night else 1.0
-	env.fog_light_color=Color("43516b") if night else Color("debea7")
-	sun.light_energy=.65 if night else 2.1
-	sun.light_color=Color("9cbaf5") if night else Color("ffdeb8")
+	env.background_energy_multiplier=.18 if night else .76
+	env.fog_density=.002 if night else .00145
+	sun.rotation_degrees=Vector3(-37 if night else -29-index%4*6,-47+index%4*30,0)
+	env.fog_light_color=Color("43516b") if night else Color("aebaca")
+	sun.light_energy=.65 if night else 1.55
+	sun.light_color=Color("9cbaf5") if night else Color("ffebd4")
 	var rng=RandomNumberGenerator.new()
 	rng.seed=341+index
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for z in range(-48,length+280,4):
+		var bridge=index/3 in [0,3,7,9] and posmod(z,1152)<432
+		var covered=not bridge and posmod(z+index*48,864)>=432 and posmod(z+index*48,864)<608
+		if z%8==0:
+			piece("30383d",z,0,-1.7,210,.5,11)
 		for uv in [Vector2(0,0),Vector2(0,1),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)]:
 			st.set_uv(Vector2(uv.x*3,(z+uv.y*4)/5.5))
 			st.set_normal(Vector3.UP)
@@ -101,13 +131,21 @@ func build(index,length):
 				piece("243342",z,side*9.1,4,.18,8,.18)
 				piece("334856",z,side*7.7,8,3,.14,.22)
 				piece("ffe6ac",z,side*6.7,7.88,1.3,.12,.36,true)
+			if bridge: waterfront(z,side)
+			if covered: tunnel(z,side)
 			if z%24==0:
 				var floors=rng.randi_range(3,19)
 				var lateral=side*rng.randf_range(24,43)
+				if bridge: lateral+=side*44
+				piece("29323b",z,lateral,floors*3.2+.22,16.3,.44,19.3)
+				piece("465564",z,lateral,floors*3.2+1.23,7,2.1,9)
+				if z%72==0:
+					piece("2d3946",z,lateral,floors*3.2+5,.22,10,.22)
+					piece("ff3020",z,lateral,floors*3.2+10,.36,.38,.36,true)
 				piece(["344457","273448","585967"][rng.randi_range(0,2)],z,lateral,floors*1.6,16,floors*3.2,19)
 				for floor_id in range(floors):
-					var light=rng.randf()<.26
-					piece("ffce91" if light else "7090a2",z,lateral-side*8.02,1.8+floor_id*3.2,.09,1.25,17,light)
+					var light=rng.randf()<(.32 if night else .075)
+					piece("ffce91" if light else "536b80",z,lateral-side*8.02,1.8+floor_id*3.2,.09,1.25,17,light)
 				for offset in [-7,-3,1,5]:
 					piece("283544",z+offset,lateral-side*8.1,floors*1.6,.36,floors*3.2,.42)
 			if z%8==0:
@@ -134,7 +172,7 @@ func build(index,length):
 				sign_node.pixel_size=.011
 				sign_node.visibility_range_end=175
 				signs.add_child(sign_node)
-		if z%144==0:
+		if z%144==0 and not bridge and not covered:
 			piece("495260",z,0,6.8,24,.82,6)
 			for side in [-1,1]: piece("525964",z,10*side,3,1,6,5)
 	for i in range(32):
@@ -148,7 +186,7 @@ func build(index,length):
 		material.albedo_color=Color(col)
 		material.emission_enabled=batch[1]
 		material.emission=Color(col)
-		material.emission_energy_multiplier=1.25
+		material.emission_energy_multiplier=1.05 if night else .37
 		var mesh=BoxMesh.new()
 		if col in ["67717c","495260","525964"]:
 			material.albedo_texture=wall_map

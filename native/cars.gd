@@ -95,8 +95,8 @@ func torus(parent,m,pos,inner,outer):
 	var mesh=TorusMesh.new()
 	mesh.inner_radius=inner
 	mesh.outer_radius=outer
-	mesh.rings=32
-	mesh.ring_segments=10
+	mesh.rings=16 if npc else 32
+	mesh.ring_segments=5 if npc else 10
 	var o=part(parent,mesh,m,pos)
 	o.rotation.z=PI/2
 	return o
@@ -116,6 +116,10 @@ func fit_wheels(rim,tyre):
 			var x=track*side
 			var face=x+side*width*.5
 			disc(axle,rubber,Vector3(x,0,0),r*.974,width*.93)
+			if npc:
+				disc(axle,alloy,Vector3(face,0,0),r*.69,.028)
+				disc(axle,steel,Vector3(face+side*.021,0,0),r*.46,.018)
+				continue
 			var bead=torus(axle,rubber,Vector3(x,0,0),r*.62,r)
 			bead.scale.y=width/(r*.38)
 			if not npc:
@@ -124,6 +128,11 @@ func fit_wheels(rim,tyre):
 			disc(axle,steel,Vector3(face,0,0),r*.59,.026)
 			torus(axle,alloy,Vector3(face+side*.013,0,0),r*.63,r*.748)
 			disc(axle,alloy,Vector3(face+side*.037,0,0),r*.175,.062)
+			var bolt=mat("c5c6ce",.9,.26)
+			for j in 5:
+				var angle=TAU*j/5
+				disc(axle,bolt,Vector3(face+side*.069,cos(angle)*r*.113,sin(angle)*r*.113),.007,.008)
+			box(chassis,mat("bc2016"),Vector3(face+side*.018,r,z+.39*r),Vector3(.023,.56*r,.17*r))
 			var spokes=[5,7,10,6][rim]
 			for i in spokes:
 				var a=TAU*i/spokes

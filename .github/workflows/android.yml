@@ -24,7 +24,7 @@ jobs:
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
           unzip -Z1 "$APK" > paths.txt
-          for asset in project.godot main.tscn main.gd cars.gd port.gd bay.gd art/sky.jpg art/paving.jpg art/normal.jpg; do
+          for asset in project.godot main.tscn main.gd dash.gd cars.gd port.gd bay.gd art/sky.jpg art/paving.jpg art/normal.jpg; do
             grep -Fx "assets/$asset" paths.txt
           done
           for id in {0..9}; do grep -Fx "assets/art/car$id.bin" paths.txt; done

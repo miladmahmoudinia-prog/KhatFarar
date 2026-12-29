@@ -41,6 +41,8 @@ var damage=false
 var bonus_text=""
 var touches={}
 var hud
+var pass_timer=0.0
+var best_text=""
 var notice
 var service
 var offer=0
@@ -60,6 +62,7 @@ func _ready():
 	add_child(cam)
 	add_child(ui)
 	audio_setup()
+	apply_options()
 	cam.far=340
 	cam.fov=57
 	
@@ -116,6 +119,7 @@ func button(title,x,y,w,action,hot=false,locked=false):
 		style.bg_color=Color("f16632") if hot else Color("223348")
 		if state=="pressed": style.bg_color=Color("117e8a")
 		if state=="disabled": style.bg_color=Color("202834")
+		if state=="disabled": b.add_theme_color_override("font_disabled_color",Color("b1bfd0"))
 		style.set_corner_radius_all(8)
 		b.add_theme_stylebox_override(state,style)
 	b.disabled=locked
@@ -134,7 +138,7 @@ func clear(next):
 func panel(next,title):
 	clear(next)
 	var bg=ColorRect.new()
-	bg.color=Color("e908101e")
+	bg.color=Color("08101ee9")
 	bg.size=Vector2(470,get_viewport().get_visible_rect().size.y)
 	ui.add_child(bg)
 	label_at(title,15,12,440,64,39)
@@ -181,8 +185,37 @@ func home():
 	button("مرحله بعد",242,329,204,func(): choose(1),false,stage>=mini(29,data.level))
 	button("گاراژ و ارتقا",24,407,422,func(): garage(data.car))
 	button("خرید سکه",24,485,259,shop)
-	button("سازندگان",292,485,154,credits)
+	button("تنظیمات",292,485,154,options)
 	if data.level>=6: notice.text="برد در ۶ مسیر آخر با تغییر مسیر، جایزهٔ اضافه دارد"
+
+func apply_options():
+	var quality=data.get("quality",1)
+	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
+	port.sun.shadow_enabled=quality>0
+	port.sun.directional_shadow_max_distance=[35,60,95][quality]
+	Engine.max_fps=30 if quality==0 else 60
+	engine_audio.stream_paused=not data.get("sound",true)
+
+func cycle_quality():
+	data.quality=(data.get("quality",1)+1)%3
+	apply_options()
+	persist()
+	options()
+
+func toggle_setting(key,default_value):
+	data[key]=not data.get(key,default_value)
+	apply_options()
+	persist()
+	options()
+
+func options():
+	panel("options","تنظیمات")
+	button("گرافیک  •  "+["سبک","متعادل","بالا"][data.get("quality",1)],24,143,422,cycle_quality)
+	button("صدای موتور  •  "+("روشن" if data.get("sound",true) else "خاموش"),24,220,422,func(): toggle_setting("sound",true))
+	button("دوربین  •  "+("دور" if data.get("wide",false) else "نزدیک"),24,297,422,func(): toggle_setting("wide",false))
+	button("سازندگان",24,374,422,credits)
+	button("بازگشت",24,451,422,home)
+	notice.text="حالت سبک برای گوشی‌های ضعیف‌تر، تا ۳۰ فریم"
 
 func goal():
 	if stage%3==1: return "کمتر از %d ثانیه"%limit()
@@ -351,6 +384,7 @@ func delivery(sku,token):
 		if screen=="shop":
 			busy=false
 			shop()
+		elif screen=="paused": race_hud()
 		elif screen=="home": home()
 		elif screen=="garage": garage(selected)
 		elif screen=="result": result()
@@ -379,12 +413,14 @@ func start():
 	heat=0
 	elapsed=-2.5
 	cooldown=0
+	pass_timer=0
 	damage=false
 	lane=-2
 	tank=1
 	rng.seed=1234+stage
 	for i in rivals.size():
 		var bot=rivals[i]
+		bot.passed=false
 		bot.s=[0,6,6,116,227][i]
 		bot.lane=[-6,2,6,2,-2][i]
 		bot.v=0.0 if i<3 else 21.0
@@ -399,7 +435,10 @@ func start():
 
 func race_hud():
 	clear("run")
-	hud=label_at("",114,15,1050,68,29)
+	hud=preload("res://dash.gd").new()
+	ui.add_child(hud)
+	hud.setup(self)
+	hud.refresh(goal())
 	button("Ⅱ",14,12,85,pause_game)
 	for k in controls():
 		var r=controls()[k]
@@ -438,6 +477,7 @@ func _notification(what):
 	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT: pause_game()
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
 		if screen=="run": pause_game()
+		elif screen=="paused": race_hud()
 		elif screen=="home": get_tree().quit()
 		elif screen in ["parts","performance","confirm"]: garage(selected)
 		else: home()
@@ -449,7 +489,7 @@ func _physics_process(dt):
 func simulate(dt,steering,gas,brake,boost):
 	elapsed+=dt
 	if elapsed<0:
-		hud.text=str(ceili(-elapsed))
+		hud.refresh(goal())
 		return
 	var drift=brake and abs(steering)>.4 and speed>21
 	turn=lerpf(turn,steering,1-exp(-dt*(7+data.tune[1])*(1+driving_kit[2]*.10)))
@@ -469,6 +509,7 @@ func simulate(dt,steering,gas,brake,boost):
 		lane=clampf(lane,-7.1,7.1)
 	s+=speed*dt
 	cooldown-=dt
+	pass_timer-=dt
 	var rank=1
 	var chase=stage%3==2
 	for i in rivals.size():
@@ -486,7 +527,14 @@ func simulate(dt,steering,gas,brake,boost):
 					if traffic.s>bot.s and traffic.s-bot.s<43 and abs(traffic.lane-bot.lane)<2:
 						bot.lane=move_toward(bot.lane,bot.lane+(-4 if bot.lane>0 else 4),dt*5)
 			bot.s+=dt*bot.v
+			if i>=3 and not bot.passed and s>=bot.s:
+				bot.passed=true
+				var gap=abs(lane-bot.lane)
+				if speed>bot.v+6 and cooldown<=0 and gap>2.12 and gap<3.12:
+					tank=minf(1.0,tank+.14)
+					pass_timer=1.1
 			if i>=3 and bot.s<s-12:
+				bot.passed=false
 				bot.s=s+245+rng.randf_range(0,57)
 				bot.lane=-6+rng.randi_range(0,3)*4
 			if i<3 and bot.s>s: rank+=1
@@ -505,7 +553,7 @@ func simulate(dt,steering,gas,brake,boost):
 	var status="رتبه %d از ۴"%rank
 	if limit(): status="%.1f ثانیه"%(limit()-elapsed)
 	if chase: status="تعقیب %d٪"%(heat*100)
-	hud.text="%d km/h    •    %s    •    %d متر    •    نیترو %d٪"%[speed*3.6,status,maxi(0,length_m-s),tank*100]
+	hud.refresh(status)
 	if (limit() and elapsed>=limit()) or heat>=1: finish(false)
 	elif s>=length_m: finish(rank==1)
 
@@ -514,13 +562,23 @@ func camera_update(dt):
 	port.headlamp.position=port.point(s+1.93,lane,.71)
 	port.headlamp.look_at(port.point(s+14,lane+turn*1.9,-.6))
 	player.rotation.y=port.heading(s)-turn*.115
-	var pos=port.point(s-6.7,lane*.92,2.38)
+	var wide=data.get("wide",false)
+	var pos=port.point(s-(7.6 if wide else 5.85),lane*.96,2.85 if wide else 2.05) + Vector3.UP*minf(1,speed/50)*.012*sin(47*elapsed)
 	cam.position=cam.position.lerp(pos,1-exp(-dt*17)) if dt else pos
-	cam.look_at(port.point(s+6,lane*.82,1.0))
-	cam.fov=52+speed*.125
+	cam.look_at(port.point(s+7,lane*.82,.79))
+	cam.fov=51+speed*.108
 
 func finish(win):
 	if screen!="run": return
+	best_text=""
+	if win and elapsed>0:
+		var times=data.get("times",{})
+		if elapsed<times.get(str(stage),INF):
+			times[str(stage)]=elapsed
+			data.times=times
+			best_text="رکورد جدید  %.2f ثانیه"%elapsed
+		else:
+			best_text="زمان  %.2f   •   رکورد  %.2f"%[elapsed,times[str(stage)]]
 	var first=win and stage==data.level
 	var coins=income(stage) if win else (int(income(stage)*.18) if s>=length_m*.65 else 0)
 	if first:
@@ -553,6 +611,7 @@ func result():
 		button("تماشای ویدیو  •  %d سکه بیشتر"%offer,24,295,422,func(): request("reward"),false,busy)
 	if stage<data.level and stage<29: button("مرحله بعد",24,373,422,func(): choose(1))
 	button("خانه",24,452,422,home)
+	notice.text=best_text
 	if data.level in LOCK and not data.owned.has(LOCK.find(data.level)):
 		notice.text="قابل خرید در نمایشگاه  •  "+MODELS[LOCK.find(data.level)]
 
@@ -594,7 +653,7 @@ func _process(dt):
 				cam.position=Vector3(.0,1.17,1.81)
 				cam.look_at(Vector3(-.52,1.08,0))
 				bay.bench.rotation.y=sin(orbit*4)*.52
-	if screen!="run":
+	if screen!="run" or not data.get("sound",true):
 		if engine_audio.playing: engine_audio.stop()
 		return
 	if not engine_audio.playing: engine_audio.play()

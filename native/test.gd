@@ -5,6 +5,20 @@ func _initialize():
 func test():
 	var g=load("res://main.tscn").instantiate()
 	root.add_child(g)
+	for q in 3:
+		g.cycle_quality()
+	assert(g.data.quality==1)
+	g.start()
+	g.elapsed=2
+	g.speed=38
+	g.tank=.35
+	g.rivals[3].s=.1
+	g.rivals[3].lane=.55
+	g.simulate(.016,0.0,true,false,false)
+	assert(g.tank>.48 and g.pass_timer>0)
+	g.simulate(.016,0.0,true,false,false)
+	assert(g.tank<.5)
+	g.home()
 	for id in 10:
 		g.garage(id)
 		g._process(.02)
@@ -57,6 +71,7 @@ func test():
 		if g.data.level<=n:
 			quit(1)
 			return
+	assert(g.data.times.size()==30)
 	g.acquire(1)
 	var old_cash=g.data.cash
 	g.start()
