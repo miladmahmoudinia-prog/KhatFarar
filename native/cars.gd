@@ -49,8 +49,23 @@ func disc(parent,m,pos,r,depth):
 	o.rotation.z=PI/2
 	return o
 
+const COLORS=["ffffff","c21823","1061ca","ffc600","eeeef1","242831","ff520e","177550","732cc4","00bccc","b4b8be","64152d","bbff16","db8770","13315a","09090c"]
+const BRAKES=["bc2016","ffcd21","2b7cff","202630","ff6008","a1ef00"]
+var caliper
+func repaint(color,kit):
+	paint.albedo_color=Color(COLORS[kit[4]]) if kit[4] else color
+	var finish=kit[5] if kit.size()>5 else 0
+	paint.metallic=[.56,.84,.19,.38][finish]
+	paint.roughness=[.22,.15,.78,.42][finish]
+	paint.clearcoat_enabled=finish<2
+	paint.clearcoat=[.8,1.0,0,.0][finish]
+	caliper.albedo_color=Color(BRAKES[kit[6] if kit.size()>6 else 0])
+
 func setup(id,color,kit=[0,0,0,0,0]):
-	if current==id and installed==kit: return
+	if current==id and installed.slice(0,2)==kit.slice(0,2):
+		installed=kit.duplicate()
+		repaint(color,kit)
+		return
 	installed=kit.duplicate()
 	sirens.clear()
 	brake_lights.clear()
@@ -65,10 +80,11 @@ func setup(id,color,kit=[0,0,0,0,0]):
 	paint.clearcoat_enabled=true
 	paint.clearcoat=.8
 	brake_lamp=mat("ec0e22",.12,.18,true)
+	caliper=mat("bc2016",.28,.27)
 	read_body(id)
 	contact()
 	fit_wheels(kit[0],kit[1])
-	if kit[4]>0: paint.albedo_color=Color(["ffffff","c21823","1061ca","ffc600","eeeef1","242831"][kit[4]])
+	repaint(color,kit)
 
 func read_body(id):
 	var f=FileAccess.open("res://art/car%d%s.bin"%[id,"_traffic" if npc else ""],FileAccess.READ)
@@ -133,7 +149,7 @@ func fit_wheels(rim,tyre):
 			for j in 5:
 				var angle=TAU*j/5
 				disc(axle,bolt,Vector3(face+side*.069,cos(angle)*r*.113,sin(angle)*r*.113),.007,.008)
-			box(chassis,mat("bc2016"),Vector3(face+side*.018,r,z+.39*r),Vector3(.023,.56*r,.17*r))
+			box(chassis,caliper,Vector3(face+side*.018,r,z+.39*r),Vector3(.023,.56*r,.17*r))
 			var spokes=[5,7,10,6][rim]
 			for i in spokes:
 				var a=TAU*i/spokes

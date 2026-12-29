@@ -4,13 +4,20 @@ func _initialize(): call_deferred("capture")
 func capture():
 	var g=load("res://main.tscn").instantiate()
 	root.add_child(g)
-	for id in [0,3,7,9,10,11,12,13,14,15,16]:
+	for id in [0,3,7,9,10,11,12,13,14,15,16,17,18,19,20]:
 		if id<10:
 			g.garage(id)
 			g.drag_delay=10.0
 		elif id<12:
 			g.data.owned.append(9)
 			g.workshop(0 if id==10 else 3,2)
+		elif id>=17:
+			if id==17:
+				g.garage(9)
+				g.workshop(4,8)
+			if id==18: g.workshop(7,1)
+			if id==19: g.challenges()
+			if id==20: g.shop()
 		else:
 			g.stage=[0,2,4,6,8][id-12]
 			g.route()

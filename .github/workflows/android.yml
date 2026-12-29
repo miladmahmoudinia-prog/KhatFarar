@@ -50,12 +50,12 @@ jobs:
           curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.5.1-stable/Godot_v4.5.1-stable_linux.x86_64.zip -o godot.zip
           unzip -q godot.zip
           chmod +x Godot_v4.5.1-stable_linux.x86_64
-          XDG_DATA_HOME="$RUNNER_TEMP/simulation" timeout 150 ./Godot_v4.5.1-stable_linux.x86_64 --headless --path native -s test.gd 2>simulation.err || { cat simulation.err; exit 1; }
+          XDG_DATA_HOME="$RUNNER_TEMP/simulation" timeout 230 ./Godot_v4.5.1-stable_linux.x86_64 --headless --path native -s test.gd 2>simulation.err || { cat simulation.err; exit 1; }
           if grep -E "SCRIPT ERROR|ERROR:" simulation.err; then exit 1; fi
           export XDG_DATA_HOME="$RUNNER_TEMP/preview"
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a ./Godot_v4.5.1-stable_linux.x86_64 --audio-driver Dummy --path native -s preview.gd
           mkdir shots
-          test "$(find "$XDG_DATA_HOME" -name 'preview*.jpg' | wc -l)" -eq 11
+          test "$(find "$XDG_DATA_HOME" -name 'preview*.jpg' | wc -l)" -eq 15
           find "$XDG_DATA_HOME" -name 'preview*.jpg' -exec cp {} shots/ \;
       - uses: actions/upload-artifact@v4
         with:

@@ -16,8 +16,14 @@ Android build: JDK 17, Android SDK 36, Gradle 8.11.1 and Python 3 on PATH. Run `
 
 ## Economy and integrations
 
-First clear pays twice the repeat payout. Car unlock thresholds depend exclusively on career progress. Upgrades are shared. Retries are free. The first unlocked purchase costs 12,500 coins. The final car costs 1,650,000. Prices need playtesting.
+First clear pays twice the repeat payout. Car unlock thresholds depend exclusively on career progress. Engine, base handling and nitro upgrades are shared. Workshop parts, paint and chassis settings are saved per vehicle. Retries are free. The first unlocked purchase costs 12,500 coins. The final car costs 1,650,000. Prices need playtesting.
 
-Optional credentials come from user-level Gradle properties or environment variables. Do not commit credentials. The unconfigured build has no active checkout or ads. For the existing application ID ir.neonshift.race configure BAZAAR_RSA (public key) and consumable products kf_15000, kf_60000, kf_180000. Final prices are set in Bazaar. TAPSELL_KEY and TAPSELL_ZONE enable the optional result-screen rewarded video. Configure only app-specific credentials. No keys are passed in the default CI job.
+Optional credentials come from user-level Gradle properties or environment variables. Do not commit credentials. The unconfigured build has no active checkout or ads. For the existing application ID ir.neonshift.race configure BAZAAR_RSA (public key) and consumable products kf_15000, kf_60000, kf_180000. Final prices are set in Bazaar. TAPSELL_KEY and TAPSELL_ZONE enable optional result-screen and daily shop rewarded videos. Configure only app-specific credentials. No keys are passed in the default CI job.
 
 Before production, test install, resume, payments, interrupted consumption, refunds, ad callbacks, offline behavior, Persian text, audio, thermal load and frame pacing on real devices. Add server-side receipt validation and durable account recovery before accepting real payments. Current balances and deduplication are local to this install. Debug signing is not release signing.
+
+## Alpha 5
+- 30 career stages plus 30 side challenges across the same ten districts. Each district offers three speed readings, a timed checkpoint run and a one-on-one duel. Each side event unlocks alongside the matching campaign stage and pays double on first completion.
+- The workshop adds paint swatches, clearcoat and finish choices, caliper colors, gearing, braking and suspension. Preview changes before installation. Previously purchased parts can be reinstalled for free.
+- The simulation tests in test.gd exercise both playlists headlessly, simulated delivery and installation. The Android workflow renders 15 Godot previews on a desktop software renderer. These captures do not indicate phone frame rates.
+- The locally saved daily video cooldown and receipts are for prototyping. The default debug artifact cannot charge users or display live ads.

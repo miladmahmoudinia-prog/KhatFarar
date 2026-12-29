@@ -3,9 +3,9 @@ const Car=preload("res://cars.gd")
 const Port=preload("res://port.gd")
 const MODELS=["پژو ۲۰۶","BMW M5 F90","Lamborghini Urus","Ferrari F40","Huracán EVO","Ferrari 488 Pista","McLaren Elva","Aventador","Ferrari SF90 XX","Veyron Super Sport"]
 const CLASSES=["پژو ۲۰۶","بی‌ام‌و","لامبورگینی","فراری","لامبورگینی","فراری","مک‌لارن","لامبورگینی","فراری","بوگاتی"]
-const PARTS=["رینگ","تایر","فرمان","توربو","رنگ"]
-const OPTIONS=[["پنج‌پره","هفت‌پره نقره‌ای","فورج برنز","گرافیت"],["شهری","اسپرت","نیمه‌اسلیک"],["استاندارد","فرمان اسپرت","فرمان پیست"],["استاندارد","توربو تک","توربو مسابقه"],["فابریک","قرمز","آبی","زرد","سفید","دودی"]]
-const FEES=[[0,1600,3700,6200],[0,2600,7300],[0,2100,5400],[0,6100,17500],[0,1200,1200,1800,1500,2400]]
+const PARTS=["رینگ","تایر","فرمان","توربو","رنگ","پرداخت","کالیپر","گیربکس","ترمز","تعلیق"]
+const OPTIONS=[["پنج‌پره","هفت‌پره نقره‌ای","فورج برنز","گرافیت"],["شهری","اسپرت","نیمه‌اسلیک"],["استاندارد","فرمان اسپرت","فرمان پیست"],["استاندارد","توربو تک","توربو مسابقه"],["فابریک","قرمز","آبی","زرد","سفید","دودی","نارنجی","سبز یشمی","بنفش","فیروزه‌ای","نقره‌ای","زرشکی","لیمویی","رزگلد","سرمه‌ای","مشکی"],["براق","متالیک","مات","ساتن"],["قرمز","زرد","آبی","گرافیت","نارنجی","سبز"],["فابریک","ضرایب کوتاه","ضرایب بلند"],["فابریک","اسپرت","سرامیکی"],["فابریک","اسپرت","پیست"]]
+const FEES=[[0,1600,3700,6200],[0,2600,7300],[0,2100,5400],[0,6100,17500],[0,1200,1200,1800,1500,2400,1900,2200,2700,3400,2100,2300,2700,3300,2400,2000],[0,3100,3800,2900],[0,800,850,900,1100,1100],[0,4800,7900],[0,3300,9400],[0,5100,14200]]
 var bay=preload("res://bay.gd").new()
 var part_id=0
 var choice=0
@@ -57,6 +57,7 @@ func _ready():
 	if config.load(PATH)==OK: data.merge(config.get_value("save","career",{}),true)
 	font.font_names=PackedStringArray(["Noto Sans Arabic","Tahoma","DejaVu Sans","sans-serif"])
 	add_child(port)
+	add_child(arches)
 	add_child(bay)
 	bay.hide()
 	add_child(cam)
@@ -159,7 +160,9 @@ func park(id):
 	cam.fov=42
 
 func equipment(id):
-	return data.get("kits",{}).get(str(id),[0,0,0,0,0]).duplicate()
+	var kit=data.get("kits",{}).get(str(id),[]).duplicate()
+	while kit.size()<PARTS.size(): kit.append(0)
+	return kit
 
 func indoor(on):
 	port.visible=not on
@@ -173,7 +176,83 @@ func indoor(on):
 		player.rotation=Vector3.ZERO
 		player.chassis.rotation=Vector3.ZERO
 
+const SIDE_NAMES=["دوربین سرعت","دروازه‌های زمان","دوئل"]
+const DRIVERS=["آذر","رعد","هاله","آرش","شبح","سایه","تندر","شاهین","باران","طوفان"]
+var side_mode=false
+var gate=0
+var recorded=0
+var deadline=0.0
+var arches=Node3D.new()
+
+func target_speed(): return 128+stage*5
+func checkpoint_time(): return length_m*.25/(34.0+stage*1.1)
+
+func challenges():
+	arches.hide()
+	indoor(false)
+	park(data.car)
+	side_mode=true
+	panel("events",TRACKS[stage/3])
+	var wins=data.get("challenges",[])
+	label_at("چالش‌های منطقه  •  %d از ۳۰"%wins.size(),14,130,440,48,23)
+	var district=stage/3
+	for i in 3:
+		var n=district*3+i
+		var locked=n>data.level
+		var name=SIDE_NAMES[i] if i!=2 else "دوئل با "+DRIVERS[district]
+		var desc="قفل تا برد %d"%n if locked else "%s سکه"%money(income(n)*(1 if wins.has(n) else 2))
+		button(name+"   •   "+desc,24,186+74*i,422,func(): side_start(n),false,locked)
+	button("منطقه قبل",24,418,202,func(): region(-1),false,district==0)
+	button("منطقه بعد",242,418,204,func(): region(1),false,district==9 or data.level<3*(district+1))
+	button("خانه",24,494,422,home)
+	notice.text="اولین برد هر چالش دو برابر جایزه دارد"
+
+func region(delta):
+	stage=clampi(stage/3+delta,0,9)*3
+	route()
+	challenges()
+
+func side_start(n):
+	if n<0 or n>29 or n>data.level: return
+	side_mode=true
+	stage=n
+	route()
+	panel("brief",SIDE_NAMES[n%3])
+	label_at(TRACKS[n/3]+"   •   "+str(length_m)+" متر",10,148,450,52)
+	label_at(goal(),10,228,450,52,22,Color("65effa"))
+	label_at(["میانگین سرعت در سه دوربین","هر دروازه زمان اضافه می‌دهد","قبل از رقیب به خط پایان برس"][n%3],10,282,450,48,22)
+	button("شروع",24,374,422,start,true)
+	button("بازگشت",24,457,422,challenges)
+
+func mark_gates():
+	for child in arches.get_children():
+		arches.remove_child(child)
+		child.queue_free()
+	if not side_mode or stage%3==2: return
+	for i in range(1,4):
+		var pos=length_m*i*.25
+		var frame=Node3D.new()
+		arches.add_child(frame)
+		frame.position=port.point(pos)
+		frame.rotation.y=port.heading(pos)
+		var bar=MeshInstance3D.new()
+		var mesh=BoxMesh.new()
+		mesh.size=Vector3(17,.18,.28)
+		bar.mesh=mesh
+		bar.position.y=5.1
+		bar.material_override=player.mat("00e2ff" if stage%3==0 else "ff7020",.3,.25,true)
+		frame.add_child(bar)
+		var title=Label3D.new()
+		title.text=("RADAR" if stage%3==0 else "TIME")+"  0"+str(i)
+		title.position.y=5.8
+		title.pixel_size=.012
+		title.font_size=64
+		title.outline_size=18
+		frame.add_child(title)
+
 func home():
+	side_mode=false
+	arches.hide()
 	indoor(false)
 	offer=0
 	park(data.car)
@@ -183,7 +262,8 @@ func home():
 	button("شروع مسابقه",24,251,422,start,true)
 	button("مرحله قبل",24,329,202,func(): choose(-1),false,stage==0)
 	button("مرحله بعد",242,329,204,func(): choose(1),false,stage>=mini(29,data.level))
-	button("گاراژ و ارتقا",24,407,422,func(): garage(data.car))
+	button("گاراژ و ارتقا",24,407,202,func(): garage(data.car))
+	button("چالش‌ها",242,407,204,challenges)
 	button("خرید سکه",24,485,259,shop)
 	button("تنظیمات",292,485,154,options)
 	if data.level>=6: notice.text="برد در ۶ مسیر آخر با تغییر مسیر، جایزهٔ اضافه دارد"
@@ -218,11 +298,13 @@ func options():
 	notice.text="حالت سبک برای گوشی‌های ضعیف‌تر، تا ۳۰ فریم"
 
 func goal():
+	if side_mode:
+		return ["هدف  %d km/h"%target_speed(),"از هر سه دروازه رد شو","رقیب  •  "+DRIVERS[stage/3]][stage%3]
 	if stage%3==1: return "کمتر از %d ثانیه"%limit()
 	if stage%3==2: return "از پلیس فرار کن"
 	return "اول شو"
 
-func limit(): return ceili(length_m/(38.0+stage*1.14)+6) if stage%3==1 else 0
+func limit(): return ceili(length_m/(38.0+stage*1.14)+6) if not side_mode and stage%3==1 else 0
 
 func choose(delta):
 	stage=clampi(stage+delta,0,mini(29,data.level))
@@ -243,8 +325,10 @@ func garage(id):
 	var locked=data.level<LOCK[id]
 	var title="قفل تا برد %d  •  %s"%[LOCK[id],money(COST[id])] if locked else ("انتخاب" if owned else "خرید  •  %s سکه"%money(COST[id]))
 	button("انتخاب شده" if data.car==id else title,24,248,422,func(): confirm_car(id),true,locked or data.car==id)
-	button("کارگاه قطعات",24,325,422,func(): workshop(0),false,not owned)
-	button("ارتقای عملکرد",24,399,422,performance_menu,false,not owned)
+	button("کارگاه قطعات",24,325,201,func(): workshop(0),false,not owned)
+	button("رنگ و بدنه",238,325,208,func(): workshop(4),false,not owned)
+	button("ارتقای مشترک",24,399,201,performance_menu,false,not owned)
+	button("تنظیم فنی",238,399,208,func(): workshop(7),false,not owned)
 	button("بازگشت",24,487,202,home)
 	button("خرید سکه",242,487,204,shop)
 	notice.text="برای چرخاندن خودرو روی آن بکش"
@@ -291,7 +375,22 @@ func category_tab(i,active):
 	var caption=label_at(PARTS[i],14+i*89,209,85,38,19)
 	caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
-func workshop(k,variant=-1):
+func swatches(k):
+	var colors=Car.COLORS.duplicate() if k==4 else Car.BRAKES.duplicate()
+	if k==4: colors[0]=COLORS[selected]
+	for j in colors.size():
+		var tab=button("",27+j%8*52,198+j/8*36,47,func(): workshop(k,j))
+		tab.size.y=31
+		tab.add_theme_font_size_override("font_size",10)
+		for state in ["normal","focus","hover","pressed"]:
+			var skin=StyleBoxFlat.new()
+			skin.bg_color=Color(colors[j])
+			skin.set_corner_radius_all(5)
+			skin.set_border_width_all(3 if j==choice else 1)
+			skin.border_color=Color.WHITE if j==choice else Color("50627a")
+			tab.add_theme_stylebox_override(state,skin)
+
+func workshop(k,variant=-1,original=false):
 	if not data.owned.has(selected): return
 	part_id=k
 	var kit=equipment(selected)
@@ -299,27 +398,36 @@ func workshop(k,variant=-1):
 	var fitted=kit[k]==choice
 	var key="%d-%d-%d"%[selected,k,choice]
 	var price_tag=0 if data.get("parts",[]).has(key) else FEES[k][choice]
-	kit[k]=choice
+	if not original: kit[k]=choice
 	indoor(true)
 	player.setup(selected,Color(COLORS[selected]),kit)
-	bay.display(k,choice)
+	if k in [2,3]: bay.display(k,choice)
 	player.visible=not bay.bench.visible
-	panel("parts","کارگاه")
-	load_catalogue()
-	for i in PARTS.size(): category_tab(i,k)
+	panel("parts","کارگاه" if k<4 else ("رنگ و بدنه" if k<7 else "تنظیم فنی"))
+	if k<4:
+		load_catalogue()
+		for i in 5: category_tab(i,k)
+	else:
+		var first=4 if k<7 else 7
+		for i in range(first,first+3):
+			button(PARTS[i],18+146*(i-first),127,139,func(): workshop(i),i==k)
+		if k in [4,6]: swatches(k)
+		else: label_at(MODELS[selected],20,202,430,54,23,Color("98c5d8"))
+	if not fitted:
+		button("نمایش تغییر" if original else "مقایسه با قبلی",get_viewport().get_visible_rect().size.x-245,24,219,func(): workshop(k,choice,not original))
 	button("‹",24,269,63,func(): workshop(k,choice-1),false,choice==0)
 	label_at(OPTIONS[k][choice],90,269,290,60,24)
 	button("›",382,269,63,func(): workshop(k,choice+1),false,choice==OPTIONS[k].size()-1)
-	var effect=["تغییر ظاهر رینگ","چسبندگی  +%d٪"%(choice*7),"پاسخ فرمان  +%d٪"%(choice*10),"شتاب زیر گاز  +%d٪"%(choice*6),"رنگ بدنه"][k]
+	var effect=["تغییر ظاهر رینگ","چسبندگی  +%d٪"%(choice*7),"پاسخ فرمان  +%d٪"%(choice*10),"شتاب زیر گاز  +%d٪"%(choice*6),"رنگ بدنه","پرداخت سطح","کالیپر ترمز",["انتقال قدرت استاندارد","شتاب بیشتر  •  سرعت نهایی کمتر","سرعت نهایی بیشتر  •  شتاب کمتر"][choice if k==7 else 0],"قدرت ترمز  +%d٪"%(choice*12),"پایداری پیچ  +%d٪"%(choice*8)][k]
 	label_at(effect,10,332,450,55,22)
 	var caption="نصب شده" if fitted else ("نصب رایگان" if price_tag==0 else "خرید و نصب  •  %s سکه"%money(price_tag))
-	button(caption,24,398,422,install_part,true,fitted)
+	button(caption,24,398,422,install_part,true,fitted or original)
 	button("بازگشت",24,481,202,func(): garage(selected))
 	button("خرید سکه",242,481,204,shop)
 	notice.text="قطعات فقط روی همین خودرو نصب می‌شوند"
 
 func install_part():
-	if screen!="parts" or not data.owned.has(selected): return
+	if screen!="parts" or not data.owned.has(selected) or equipment(selected)[part_id]==choice: return
 	var key="%d-%d-%d"%[selected,part_id,choice]
 	var before=data.duplicate(true)
 	if not data.has("parts"): data.parts=[]
@@ -351,6 +459,7 @@ func confirm_car(id):
 	button("انصراف",24,414,422,func(): garage(id))
 
 func acquire(id):
+	var before=data.duplicate(true)
 	if data.level<LOCK[id]: return
 	if not data.owned.has(id):
 		if data.cash<COST[id]:
@@ -359,7 +468,10 @@ func acquire(id):
 		data.cash-=COST[id]
 		data.owned.append(id)
 	data.car=id
-	persist()
+	if not persist():
+		data=before
+		notice.text="انتخاب خودرو ذخیره نشد"
+		return
 	garage(id)
 
 func price(i): return [2800,12500,42000,110000][data.tune[i]]*[100,60,75][i]/100
@@ -369,26 +481,57 @@ func upgrade(i):
 	if data.cash<price(i):
 		notice.text="برای ارتقا %d سکه کم داری"%(price(i)-data.cash)
 		return
+	var before=data.duplicate(true)
 	data.cash-=price(i)
 	data.tune[i]+=1
-	persist()
+	if not persist():
+		data=before
+		notice.text="ارتقا ذخیره نشد"
+		return
 	if screen=="performance": performance_menu()
 	else: garage(selected)
+
+var pending_bonus=0
+var reward_source=""
+var reward_taken=false
+
+func daily_bonus(): return 800+data.level*125
+func daily_available(): return int(Time.get_unix_time_from_system())>=data.get("next_video",0)
 
 func shop():
 	indoor(false)
 	park(data.car)
 	panel("shop","فروشگاه بازار")
-	var y=138
+	var enabled=service!=null and service.call("canBuy")
+	var y=125
 	for sku in PACKS:
-		button("%s سکه  •  مشاهده قیمت در بازار"%money(PACKS[sku]),24,y,422,func(): request(sku),true,busy or not service or not service.call("canBuy"))
-		y+=82
-	button("بازیابی خرید ناتمام",24,402,422,func(): request("restore"),false,busy or not service or not service.call("canBuy"))
-	button("بازگشت",24,483,422,home)
-	if not service or not service.call("canBuy"): notice.text="پرداخت در این نسخه فعال نیست"
+		button("%s سکه  •  قیمت در بازار"%money(PACKS[sku]),24,y,422,func(): pack_info(sku),true,busy or not enabled)
+		y+=73
+	var video=service!=null and service.call("canWatch")
+	var desc="ویدیو  •  %s سکه هدیه"%money(daily_bonus()) if daily_available() else "جایزه امروز دریافت شد"
+	button(desc if video else "ویدیو در این نسخه فعال نیست",24,346,422,func(): request("reward"),false,busy or not video or not daily_available())
+	button("بازیابی خرید ناتمام",24,419,422,func(): request("restore"),false,busy or not enabled)
+	button("بازگشت",24,492,422,home)
+	if not enabled: notice.text="پرداخت در این نسخه فعال نیست"
+
+func pack_info(sku):
+	panel("checkout","تأیید بسته")
+	label_at("%s سکه"%money(PACKS[sku]),12,151,446,65,35,Color("ffc452"))
+	label_at("برای خرید ماشین، قطعات و ارتقا",10,225,450,46,22)
+	label_at("قیمت نهایی در بازار نمایش داده می‌شود",10,274,450,46,20)
+	button("ادامه در بازار",24,355,422,func(): request(sku),true)
+	button("انصراف",24,439,422,shop)
+	notice.text="خرید سکه قفل مراحل را باز نمی‌کند"
 
 func request(sku):
 	if busy or not service: return
+	if sku=="reward":
+		if not service.call("canWatch"): return
+		if screen=="shop" and daily_available(): pending_bonus=daily_bonus()
+		elif screen=="result" and offer>0: pending_bonus=offer
+		else: return
+		reward_source=screen
+	elif not service.call("canBuy"): return
 	busy=true
 	notice.text="در حال اتصال…"
 	if sku=="reward": service.call("watch")
@@ -397,30 +540,44 @@ func request(sku):
 
 func feedback(msg):
 	busy=false
+	pending_bonus=0
+	reward_source=""
 	if is_instance_valid(notice): notice.text=msg
 
 func delivery(sku,token):
+	var before=data.duplicate(true)
+	var amount=0
 	if sku=="reward":
-		if screen!="result" or offer<=0 or not busy: return
-		data.cash+=offer
-		offer=0
-		persist()
-		result()
+		if pending_bonus<=0 or not busy or reward_source=="": return
+		amount=pending_bonus
+		if reward_source=="shop": data.next_video=int(Time.get_unix_time_from_system())+86400
+		data.cash+=amount
+		if not persist():
+			data=before
+			feedback("خطای ذخیره جایزه")
+			return
+		if reward_source=="result":
+			reward_taken=true
+			offer=0
 	elif PACKS.has(sku) and not token.is_empty():
 		if not data.receipts.has(token):
 			data.receipts.append(token)
-			data.cash+=PACKS[sku]
+			amount=PACKS[sku]
+			data.cash+=amount
 		if not persist():
+			data=before
 			feedback("ذخیره نشد، خرید را بازیابی کن")
 			return
 		if service: service.call("consume",token)
-		if screen=="shop":
-			busy=false
-			shop()
-		elif screen=="home": home()
-		elif screen=="garage": garage(selected)
-		elif screen=="result": result()
-	feedback("سکه‌ها ثبت شد")
+		if pending_bonus>0: return
+	else: return
+	feedback("")
+	if screen in ["shop","checkout"]: shop()
+	elif screen=="home": home()
+	elif screen=="garage": garage(selected)
+	elif screen=="result": result()
+	if is_instance_valid(notice):
+		notice.text="%s سکه اضافه شد"%money(amount) if amount else "این خرید قبلاً ثبت شده"
 
 func income(n): return 1700+210*n+44*n*n
 
@@ -432,9 +589,19 @@ func money(n):
 		value=value.left(-3)
 	return value+result
 
-func maximum(id): return TOP[id]/3.6+data.tune[0]*2.4
+func maximum(id):
+	var gearbox=driving_kit[7] if screen=="run" and id==data.car else equipment(id)[7]
+	return (TOP[id]/3.6+data.tune[0]*2.4)*[1.0,.965,1.06][gearbox]
+
+func is_chase(): return not side_mode and stage%3==2
 
 func start():
+	reward_taken=false
+	gate=0
+	recorded=0
+	deadline=checkpoint_time()+5.0
+	mark_gates()
+	arches.show()
 	indoor(false)
 	driving_kit=equipment(data.car)
 	model(data.car)
@@ -456,12 +623,12 @@ func start():
 		bot.s=[0,6,6,116,227][i]
 		bot.lane=[-6,2,6,2,-2][i]
 		bot.v=0.0 if i<3 else 21.0
-		if i==0 and stage%3==2: bot.s=-6.1
+		if i==0 and is_chase(): bot.s=-6.1
 		bot.car.position=port.point(bot.s,bot.lane)
 		bot.car.rotation.y=port.heading(bot.s)
-		bot.car.visible=i>=3 or stage%3==0 or (i==0 and stage%3==2)
-		if i==0: bot.car.police(stage%3==2,0)
-		if i==0: bot.car.paint.albedo_color=Color("102039") if stage%3==2 else Color("2c89ad")
+		bot.car.visible=i>=3 or (not side_mode and stage%3==0) or (i==0 and stage%3==2)
+		if i==0: bot.car.police(is_chase(),0)
+		if i==0: bot.car.paint.albedo_color=Color("102039") if is_chase() else Color("ff3610" if side_mode else "2c89ad")
 	race_hud()
 	camera_update(0)
 
@@ -485,7 +652,7 @@ func controls():
 	return {"left":Rect2(24,y,138,120),"right":Rect2(176,y,138,120),"gas":Rect2(size.x-164,y-52,140,172),"stop":Rect2(size.x-316,y,136,120),"boost":Rect2(size.x-316,y-110,136,94)}
 
 func _input(e):
-	if screen in ["garage","performance","confirm"] and (e is InputEventScreenDrag or (e is InputEventMouseMotion and e.button_mask&1)) and e.position.x>470:
+	if (screen in ["garage","performance","confirm"] or (screen=="parts" and part_id>=4 and part_id!=6)) and (e is InputEventScreenDrag or (e is InputEventMouseMotion and e.button_mask&1)) and e.position.x>470:
 		orbit+=e.relative.x*.008
 		drag_delay=4.0
 	if screen!="run": return
@@ -508,9 +675,12 @@ func pause_game():
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT: pause_game()
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
+		if busy and pending_bonus>0: return
 		if screen=="run": pause_game()
 		elif screen=="paused": race_hud()
 		elif screen=="home": get_tree().quit()
+		elif screen=="checkout": shop()
+		elif screen=="brief": challenges()
 		elif screen in ["parts","performance","confirm"]: garage(selected)
 		else: home()
 
@@ -529,12 +699,13 @@ func simulate(dt,steering,gas,brake,boost):
 	tank=clampf(tank+dt*(-.34/(1+data.tune[2]*.23) if nitro else (.22 if drift else .016)),0,1)
 	var top=maximum(data.car)+(14 if nitro else 0)
 	var force=(ACCEL[data.car]+data.tune[0]*.42)*(1+.06*driving_kit[3])*(1-.48*pow(speed/top,2))+(6 if nitro else 0)
-	if brake: force=-10 if drift else -26
+	force*=[1.0,1.11,.96][driving_kit[7]]
+	if brake: force=-10 if drift else -26*(1+.12*driving_kit[8])
 	elif not gas: force=-1.6-.0014*speed*speed
 	elif speed>top: force=-6
 	speed=clampf(speed+force*dt,0,maxf(top,speed))
 	var bend=(port.heading(s+2)-port.heading(s-2))*.25
-	lane+=dt*(turn*(5+speed*.09+(3 if drift else 0))+bend*speed*speed*(.38-.043*data.tune[1])/(1+driving_kit[1]*.07))*minf(1,speed/6)
+	lane+=dt*(turn*(5+speed*.09+(3 if drift else 0))+bend*speed*speed*(.38-.043*data.tune[1])/(1+driving_kit[1]*.07+driving_kit[9]*.08))*minf(1,speed/6)
 	if abs(lane)>7.1:
 		damage=true
 		speed=maxf(0,speed-dt*32)
@@ -543,7 +714,7 @@ func simulate(dt,steering,gas,brake,boost):
 	cooldown-=dt
 	pass_timer-=dt
 	var rank=1
-	var chase=stage%3==2
+	var chase=is_chase()
 	for i in rivals.size():
 		var bot=rivals[i]
 		if not bot.car.visible: continue
@@ -554,7 +725,8 @@ func simulate(dt,steering,gas,brake,boost):
 		else:
 			if i<3:
 				var target=42.0+stage*1.4-i*.95+sin(elapsed*.64+i)*1.6
-				bot.v=move_toward(bot.v,target,dt*(5.1+stage*.24))
+				if side_mode: target+=2.8
+				bot.v=move_toward(bot.v,target,dt*(5.1+stage*.24+(.35 if side_mode else 0.0)))
 				for traffic in rivals.slice(3):
 					if traffic.s>bot.s and traffic.s-bot.s<43 and abs(traffic.lane-bot.lane)<2:
 						bot.lane=move_toward(bot.lane,bot.lane+(-4 if bot.lane>0 else 4),dt*5)
@@ -573,7 +745,7 @@ func simulate(dt,steering,gas,brake,boost):
 			if abs(bot.s-s)<4.1 and abs(bot.lane-lane)<2.06 and cooldown<=0:
 				damage=true
 				speed*=.61
-				heat+=.2
+				if chase: heat+=.2
 				cooldown=1.1
 				lane=clampf(bot.lane+(2.2 if lane>bot.lane else -2.2),-7,7)
 		bot.car.position=port.point(bot.s,bot.lane)
@@ -585,9 +757,23 @@ func simulate(dt,steering,gas,brake,boost):
 	var status="رتبه %d از ۴"%rank
 	if limit(): status="%.1f ثانیه"%(limit()-elapsed)
 	if chase: status="تعقیب %d٪"%(heat*100)
+	if side_mode:
+		if stage%3==1 and elapsed>=deadline:
+			finish(false)
+			return
+		if stage%3!=2 and gate<3 and s>=(gate+1)*length_m*.25:
+			gate+=1
+			recorded+=roundi(speed*3.6)
+			deadline+=checkpoint_time()
+		match stage%3:
+			0: status="%d / %d km/h"%[recorded/maxi(1,gate),target_speed()]
+			1: status="%.1f ثانیه"%(deadline-elapsed)
+			2: status="رتبه %d از ۲"%rank
 	hud.refresh(status)
-	if (limit() and elapsed>=limit()) or heat>=1: finish(false)
-	elif s>=length_m: finish(rank==1)
+	if (limit() and elapsed>=limit()) or (chase and heat>=1): finish(false)
+	elif s>=length_m:
+		if side_mode and stage%3==0: finish(gate==3 and recorded>=3*target_speed())
+		else: finish(rank==1)
 
 func camera_update(dt):
 	player.position=port.point(s,lane)
@@ -602,22 +788,32 @@ func camera_update(dt):
 
 func finish(win):
 	if screen!="run": return
+	var before=data.duplicate(true)
 	best_text=""
 	if win and elapsed>0:
-		var times=data.get("times",{})
+		var time_key="side_times" if side_mode else "times"
+		var times=data.get(time_key,{})
 		if elapsed<times.get(str(stage),INF):
 			times[str(stage)]=elapsed
-			data.times=times
+			data[time_key]=times
 			best_text="رکورد جدید  %.2f ثانیه"%elapsed
 		else:
 			best_text="زمان  %.2f   •   رکورد  %.2f"%[elapsed,times[str(stage)]]
-	var first=win and stage==data.level
+	var first=win and not side_mode and stage==data.level
 	var coins=income(stage) if win else (int(income(stage)*.18) if s>=length_m*.65 else 0)
 	if first:
 		data.level+=1
 		coins+=income(stage)
 	bonus_text=""
-	if win and not first:
+	if side_mode:
+		var wins=data.get("challenges",[])
+		if win and not wins.has(stage):
+			wins.append(stage)
+			data.challenges=wins
+			coins+=income(stage)
+			bonus_text="اولین برد چالش"
+		if stage%3==0: best_text="میانگین  %d km/h   •   هدف  %d"%[recorded/maxi(1,gate),target_speed()]
+	elif win and not first:
 		var recent=data.get("recent",[])
 		var touring=data.level>=6 and stage>=data.level-6 and not recent.has(stage)
 		if touring:
@@ -631,7 +827,12 @@ func finish(win):
 	data.cash+=coins
 	offer=ceili(income(stage)*.5) if coins else 0
 	last_result=("پیروز شدی" if win else "این بار نشد")+"   •   "+money(coins)+" سکه"
-	persist()
+	if not persist():
+		data=before
+		offer=0
+		last_result="نتیجه ذخیره نشد"
+		best_text="فضای ذخیره گوشی را بررسی کن"
+		bonus_text=""
 	result()
 
 func result():
@@ -639,12 +840,15 @@ func result():
 	label_at(last_result,10,124,450,54)
 	label_at(bonus_text,10,173,450,37,19,Color("79f6dc"))
 	button("تلاش مجدد رایگان",24,216,422,start,true)
-	if offer and service and service.call("canWatch"):
+	if reward_taken:
+		label_at("جایزه دریافت شد",24,295,422,62,24,Color("80f6d4"))
+	elif offer and service and service.call("canWatch"):
 		button("تماشای ویدیو  •  %d سکه بیشتر"%offer,24,295,422,func(): request("reward"),false,busy)
-	if stage<data.level and stage<29: button("مرحله بعد",24,373,422,func(): choose(1))
+	if side_mode: button("چالش‌ها",24,373,422,challenges)
+	elif stage<data.level and stage<29: button("مرحله بعد",24,373,422,func(): choose(1))
 	button("خانه",24,452,422,home)
 	notice.text=best_text
-	if data.level in LOCK and not data.owned.has(LOCK.find(data.level)):
+	if not side_mode and data.level in LOCK and not data.owned.has(LOCK.find(data.level)):
 		notice.text="قابل خرید در نمایشگاه  •  "+MODELS[LOCK.find(data.level)]
 
 var engine_audio=AudioStreamPlayer.new()
@@ -677,7 +881,7 @@ func _process(dt):
 		cam.position=pivot*Vector3(view.x*distance,1.67,view.z*distance)
 		cam.look_at(pivot*(Vector3(-view.z,0,view.x)*shift*2.99+Vector3.UP*.72))
 		if screen=="parts":
-			if part_id<=1:
+			if part_id<=1 or part_id==6:
 				var target=Vector3(-player.track,player.radius,player.front_z)
 				cam.position=target+Vector3(-1.51,.34,-.53)
 				cam.look_at(target+Vector3(.14,0,-.46))

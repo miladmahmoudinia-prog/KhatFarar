@@ -25,7 +25,7 @@ func test():
 		assert(g.player.current==id and g.player.axles.size()==2)
 	g.garage(0)
 	g.data.cash=50000
-	for k in 5:
+	for k in 10:
 		g.workshop(k,1)
 		g._process(.03)
 		assert(g.equipment(0)[k]==0)
@@ -55,23 +55,22 @@ func test():
 		g.start()
 		g.pause_game()
 		g.race_hud()
-		var target=-2.0
-		for i in 5400:
-			var danger=[]
-			for b in g.rivals:
-				if b.car.visible and b.s>g.s-4 and b.s-g.s<7+maxf(0,g.speed-b.v)*1.32:
-					danger.append(b.lane)
-			var safe=[-6,-2,2,6].filter(func(l): return danger.all(func(x): return abs(x-l)>2.1))
-			if not safe.is_empty() and not safe.has(target):
-				safe.sort_custom(func(a,b): return abs(a-g.lane)<abs(b-g.lane))
-				target=safe[0]
-			g.simulate(1.0/60,clampf((target-g.lane-g.turn*.93)*2,-1,1),true,false,g.speed>40)
-			if g.screen=="result": break
+		drive(g)
 		print(n+1," ",g.last_result," cash ",g.data.cash," motor ",g.data.tune[0]," t ",snapped(g.elapsed,.1))
 		if g.data.level<=n:
 			quit(1)
 			return
 	assert(g.data.times.size()==30)
+	for n in 30:
+		g.side_start(n)
+		g.start()
+		drive(g)
+		print("Challenge ",n+1," ",g.last_result)
+		if not g.data.get("challenges",[]).has(n):
+			quit(1)
+			return
+	assert(g.data.level==30 and g.data.challenges.size()==30)
+	g.home()
 	g.acquire(1)
 	var old_cash=g.data.cash
 	g.start()
@@ -92,4 +91,41 @@ func test():
 	g.delivery("kf_15000","one")
 	assert(g.screen=="paused")
 	assert(g.data.cash==before+15000)
+	g.shop()
+	var initial=g.data.cash
+	g.pending_bonus=g.daily_bonus()
+	g.reward_source="shop"
+	g.busy=true
+	g.delivery("reward","")
+	g.delivery("reward","")
+	assert(g.data.cash==initial+g.daily_bonus() and not g.daily_available())
+	g.garage(0)
+	g.workshop(4,8)
+	assert(g.player.paint.albedo_color.is_equal_approx(Color("732cc4")))
+	g.workshop(4,8,true)
+	assert(g.equipment(0)[4]==0 and g.player.paint.albedo_color.is_equal_approx(Color(g.COLORS[0])))
+	g.workshop(5,2)
+	assert(g.player.paint.roughness>.7)
+	g.workshop(6,5)
+	assert(g.player.caliper.albedo_color.is_equal_approx(Color("a1ef00")))
+	g.workshop(7,2)
+	var baseline=g.maximum(0)
+	g.install_part()
+	assert(g.maximum(0)>baseline)
+	g.install_part()
+	g.home()
 	quit()
+
+func drive(g):
+	var target=-2.0
+	for i in 5400:
+		var danger=[]
+		for b in g.rivals:
+			if b.car.visible and b.s>g.s-4 and b.s-g.s<7+maxf(0,g.speed-b.v)*1.32:
+				danger.append(b.lane)
+		var safe=[-6,-2,2,6].filter(func(l): return danger.all(func(x): return abs(x-l)>2.1))
+		if not safe.is_empty() and not safe.has(target):
+			safe.sort_custom(func(a,b): return abs(a-g.lane)<abs(b-g.lane))
+			target=safe[0]
+		g.simulate(1.0/60,clampf((target-g.lane-g.turn*.93)*2,-1,1),true,false,g.speed>40)
+		if g.screen=="result": break
