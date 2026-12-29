@@ -22,7 +22,7 @@ class Store(engine: Godot, private val host: PortActivity) : GodotPlugin(engine)
         SignalInfo("delivery", String::class.java, String::class.java),
         SignalInfo("feedback", String::class.java)
     )
-    private val catalog = setOf("kf_1200","kf_3500","kf_8000")
+    private val catalog = setOf("kf_15000","kf_60000","kf_180000")
     private val main = Handler(Looper.getMainLooper())
     private var connection: Connection? = null
     private val billing by lazy {

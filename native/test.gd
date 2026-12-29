@@ -12,9 +12,13 @@ func test():
 	g.data.cash=0
 	g.shop()
 	g.home()
-	for n in 9:
+	for n in 30:
 		if n>0: g.choose(1)
-		if n in [1,3,5,7]: g.upgrade(0)
+		if n in [1,7,13,19]: g.upgrade(0)
+		for id in range(9,0,-1):
+			if g.data.level>=g.LOCK[id] and g.data.cash>=g.COST[id] and g.data.car<id:
+				g.acquire(id)
+				break
 		g.start()
 		g.pause_game()
 		g.race_hud()
@@ -38,7 +42,7 @@ func test():
 	var before=g.data.cash
 	g.acquire(1)
 	assert(g.data.cash==before)
-	g.delivery("kf_1200","one")
-	g.delivery("kf_1200","one")
-	assert(g.data.cash==before+1200)
+	g.delivery("kf_15000","one")
+	g.delivery("kf_15000","one")
+	assert(g.data.cash==before+15000)
 	quit()

@@ -1,5 +1,1 @@
-Car Concept by Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0
-https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
-https://creativecommons.org/licenses/by/4.0/
-Modified geometry, split axles, new materials and proportions.
 Venice Sunset, asphalt_02, concrete_panels by Poly Haven, CC0.

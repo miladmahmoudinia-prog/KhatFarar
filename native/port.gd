@@ -44,7 +44,7 @@ func _ready():
 	road.material_override=m
 
 func center(s):
-	return (21+district*2)*sin(s/92.0)+11*sin(s/55.0+district)+32*sin(s/174.0+district*.6)
+	return (18+district%6*2)*sin(s/92.0)+11*sin(s/55.0+district)+32*sin(s/174.0+district*.6)
 
 func heading(s):
 	return -atan((center(s+1)-center(s-1))*.5)
