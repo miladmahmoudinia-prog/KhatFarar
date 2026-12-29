@@ -4,7 +4,7 @@ func _initialize(): call_deferred("capture")
 func capture():
 	var g=load("res://main.tscn").instantiate()
 	root.add_child(g)
-	for id in [0,3,7,9,10,11,12,13,14]:
+	for id in [0,3,7,9,10,11,12,13,14,15,16]:
 		if id<10:
 			g.garage(id)
 			g.drag_delay=10.0
@@ -12,11 +12,11 @@ func capture():
 			g.data.owned.append(9)
 			g.workshop(0 if id==10 else 3,2)
 		else:
-			g.stage=[0,2,4][id-12]
+			g.stage=[0,2,4,6,8][id-12]
 			g.route()
-			g.data.car=[4,9,0][id-12]
+			g.data.car=[4,9,0,3,7][id-12]
 			g.start()
-			g.s=[91,376,185][id-12]
+			g.s=[91,376,185,69,82][id-12]
 			g.elapsed=5
 			g.speed=50
 			g.set_physics_process(false)

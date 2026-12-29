@@ -258,6 +258,39 @@ func performance_menu():
 	button("بازگشت",24,466,422,func(): garage(selected))
 	notice.text="این ارتقا برای همهٔ خودروهاست"
 
+var catalogue=[]
+func load_catalogue():
+	if not catalogue.is_empty(): return
+	var sheet=Image.load_from_file("res://media/parts.jpg")
+	var half=sheet.get_width()/2
+	for i in 4:
+		var photo=sheet.get_region(Rect2i(i%2*half+3,i/2*half+3,half-6,half-6))
+		photo.generate_mipmaps()
+		catalogue.append(ImageTexture.create_from_image(photo))
+
+func category_tab(i,active):
+	var tab=button("",14+i*89,130,85,func(): workshop(i),i==active)
+	tab.size.y=119
+	if i<4:
+		var photo=TextureRect.new()
+		photo.texture=catalogue[i]
+		photo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		photo.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		photo.size=Vector2(77,77)
+		photo.position=Vector2(4,4)
+		photo.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		tab.add_child(photo)
+	else:
+		for j in 5:
+			var swatch=ColorRect.new()
+			swatch.color=Color(["bc2335","3077cd","ffcc31","eeeeea","131519"][j])
+			swatch.position=Vector2(5+j*15,5)
+			swatch.size=Vector2(15,76)
+			swatch.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			tab.add_child(swatch)
+	var caption=label_at(PARTS[i],14+i*89,209,85,38,19)
+	caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
+
 func workshop(k,variant=-1):
 	if not data.owned.has(selected): return
 	part_id=k
@@ -272,17 +305,17 @@ func workshop(k,variant=-1):
 	bay.display(k,choice)
 	player.visible=not bay.bench.visible
 	panel("parts","کارگاه")
-	for i in PARTS.size():
-		button(PARTS[i],18+87*i,134,82,func(): workshop(i),i==k)
-	button("‹",24,223,63,func(): workshop(k,choice-1),false,choice==0)
-	label_at(OPTIONS[k][choice],90,223,290,60,24)
-	button("›",382,223,63,func(): workshop(k,choice+1),false,choice==OPTIONS[k].size()-1)
+	load_catalogue()
+	for i in PARTS.size(): category_tab(i,k)
+	button("‹",24,269,63,func(): workshop(k,choice-1),false,choice==0)
+	label_at(OPTIONS[k][choice],90,269,290,60,24)
+	button("›",382,269,63,func(): workshop(k,choice+1),false,choice==OPTIONS[k].size()-1)
 	var effect=["تغییر ظاهر رینگ","چسبندگی  +%d٪"%(choice*7),"پاسخ فرمان  +%d٪"%(choice*10),"شتاب زیر گاز  +%d٪"%(choice*6),"رنگ بدنه"][k]
-	label_at(effect,10,294,450,59,23)
+	label_at(effect,10,332,450,55,22)
 	var caption="نصب شده" if fitted else ("نصب رایگان" if price_tag==0 else "خرید و نصب  •  %s سکه"%money(price_tag))
-	button(caption,24,370,422,install_part,true,fitted)
-	button("بازگشت",24,469,202,func(): garage(selected))
-	button("خرید سکه",242,469,204,shop)
+	button(caption,24,398,422,install_part,true,fitted)
+	button("بازگشت",24,481,202,func(): garage(selected))
+	button("خرید سکه",242,481,204,shop)
 	notice.text="قطعات فقط روی همین خودرو نصب می‌شوند"
 
 func install_part():

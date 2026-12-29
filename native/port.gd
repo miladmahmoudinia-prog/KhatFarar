@@ -6,6 +6,8 @@ var groups={}
 var sun=DirectionalLight3D.new()
 var env=Environment.new()
 var road=MeshInstance3D.new()
+var tower_texture
+var facade_shader=Shader.new()
 var sky_mat=PanoramaSkyMaterial.new()
 
 func texture(path):
@@ -14,6 +16,29 @@ func texture(path):
 	return ImageTexture.create_from_image(im)
 
 func _ready():
+	var image=Image.load_from_file("res://media/facade.jpg")
+	image.generate_mipmaps()
+	tower_texture=ImageTexture.create_from_image(image)
+	# Scale vertical UVs by the instance height. Keep the floor pitch constant.
+	facade_shader.code="""
+shader_type spatial;
+uniform sampler2D facade : source_color, repeat_enable, filter_linear_mipmap;
+uniform vec3 tint : source_color;
+uniform float lamps;
+varying vec2 tile;
+void vertex() {
+	tile = vec2(UV.x, (UV.y - 1.0) * length(MODEL_MATRIX[1].xyz) / 19.2);
+}
+void fragment() {
+	vec3 base = texture(facade,tile).rgb;
+	float glass = smoothstep(0.005,0.055,base.b-base.r);
+	float lit = smoothstep(0.025,0.16,base.r-base.b);
+	ALBEDO = base*tint;
+	ROUGHNESS = mix(0.8,0.18,glass);
+	METALLIC = glass*0.52;
+	EMISSION = base*lit*lamps;
+}
+"""
 	var world=WorldEnvironment.new()
 	add_child(world)
 	world.environment=env
@@ -142,12 +167,13 @@ func build(index,length):
 				if z%72==0:
 					piece("2d3946",z,lateral,floors*3.2+5,.22,10,.22)
 					piece("ff3020",z,lateral,floors*3.2+10,.36,.38,.36,true)
-				piece(["344457","273448","585967"][rng.randi_range(0,2)],z,lateral,floors*1.6,16,floors*3.2,19)
-				for floor_id in range(floors):
-					var light=rng.randf()<(.32 if night else .075)
-					piece("ffce91" if light else "536b80",z,lateral-side*8.02,1.8+floor_id*3.2,.09,1.25,17,light)
-				for offset in [-7,-3,1,5]:
-					piece("283544",z+offset,lateral-side*8.1,floors*1.6,.36,floors*3.2,.42)
+				piece(["c9d7e8","e7e2db","91b2c5"][rng.randi_range(0,2)],z,lateral,floors*1.6,16,floors*3.2,19)
+				piece("29323b",z,lateral,1.56,16.3,3.12,19.3)
+				if night:
+					piece("ffc57a",z,lateral-side*8.2,2.88,.18,.16,17,true)
+				if z%48==0:
+					piece("233345",z,lateral-side*8.22,floors*1.6,.6,floors*3.2,1.1)
+					piece("5bccda" if side<0 else "ff6433",z,lateral-side*8.55,floors*1.6,.08,floors*2.9,.26,true)
 			if z%8==0:
 				piece("757e85",z,side*8.54,1.12,.112,.87,.124)
 				piece("939da4",z,side*8.51,1.36,.108,.13,8.94)
@@ -192,7 +218,15 @@ func build(index,length):
 			material.albedo_texture=wall_map
 			material.uv1_scale=Vector3(1,.54,1)
 			material.roughness=.85
-		mesh.material=material
+		if col in ["c9d7e8","e7e2db","91b2c5"]:
+			var skin=ShaderMaterial.new()
+			skin.shader=facade_shader
+			skin.set_shader_parameter("facade",tower_texture)
+			skin.set_shader_parameter("tint",Color(col))
+			skin.set_shader_parameter("lamps",3.1 if night else .16)
+			mesh.material=skin
+		else:
+			mesh.material=material
 		var chunks={}
 		for tr in batch[0]:
 			var key=floori(tr.origin.z/160)
