@@ -1,8 +1,16 @@
 extends Node3D
 const Car=preload("res://cars.gd")
 const Port=preload("res://port.gd")
-const MODELS=["چابک","تندر","دناوِر","توفان","آذر","شاهین","صاعقه","شعله","شبح","تاج"]
-const CLASSES=["هاچ‌بک شهری","هاچ‌بک اسپرت","سدان توربو","کوپهٔ سبک","ماسل","گرند تورر","سوپراسپرت","سوپراسپرت پیست","هایپرکار","هایپرکار ویژه"]
+const MODELS=["هاچ‌بک شهری","BMW M5 F90","Lamborghini Urus","Ferrari F40","Huracán EVO","Ferrari 488 Pista","McLaren Elva","Aventador","Ferrari SF90 XX","Veyron Super Sport"]
+const CLASSES=["هاچ‌بک شهری","بی‌ام‌و","لامبورگینی","فراری","لامبورگینی","فراری","مک‌لارن","لامبورگینی","فراری","بوگاتی"]
+const PARTS=["رینگ","تایر","فرمان","توربو","رنگ"]
+const OPTIONS=[["پنج‌پره","هفت‌پره نقره‌ای","فورج برنز","گرافیت"],["شهری","اسپرت","نیمه‌اسلیک"],["استاندارد","فرمان اسپرت","فرمان پیست"],["استاندارد","توربو تک","توربو مسابقه"],["فابریک","قرمز","آبی","زرد","سفید","دودی"]]
+const FEES=[[0,1600,3700,6200],[0,2600,7300],[0,2100,5400],[0,6100,17500],[0,1200,1200,1800,1500,2400]]
+var bay=preload("res://bay.gd").new()
+var part_id=0
+var choice=0
+var drag_delay=0.0
+var driving_kit=[0,0,0,0,0]
 const COST=[0,12500,32000,67000,124000,219000,360000,610000,980000,1650000]
 const LOCK=[0,3,6,9,12,15,18,21,24,27]
 const TOP=[168,188,211,235,257,280,308,335,369,407]
@@ -47,6 +55,8 @@ func _ready():
 	if config.load(PATH)==OK: data.merge(config.get_value("save","career",{}),true)
 	font.font_names=PackedStringArray(["Noto Sans Arabic","Tahoma","DejaVu Sans","sans-serif"])
 	add_child(port)
+	add_child(bay)
+	bay.hide()
 	add_child(cam)
 	add_child(ui)
 	audio_setup()
@@ -57,6 +67,7 @@ func _ready():
 	add_child(player)
 	for c in ["2c89ad","edca56","a7afbd","242a36","343b45"]:
 		var car=Car.new()
+		car.npc=true
 		car.setup([1,2,3,0,2][rivals.size()],Color(c))
 		add_child(car)
 		rivals.append({"car":car,"s":0.0,"lane":0.0,"v":0.0})
@@ -131,7 +142,7 @@ func panel(next,title):
 	notice=label_at("",8,572,454,60,19,Color("78ede6"))
 
 func model(id):
-	player.setup(id,Color(COLORS[id]))
+	player.setup(id,Color(COLORS[id]),equipment(id))
 
 func park(id):
 	model(id)
@@ -143,7 +154,23 @@ func park(id):
 	cam.look_at(player.to_global(Vector3(-1.65,.85,-.8)))
 	cam.fov=42
 
+func equipment(id):
+	return data.get("kits",{}).get(str(id),[0,0,0,0,0]).duplicate()
+
+func indoor(on):
+	port.visible=not on
+	bay.visible=on
+	bay.bench.hide()
+	player.show()
+	port.env.fog_enabled=not on
+	port.env.ambient_light_energy=.64 if on else 1.15
+	if on:
+		player.position=Vector3.ZERO
+		player.rotation=Vector3.ZERO
+		player.chassis.rotation=Vector3.ZERO
+
 func home():
+	indoor(false)
 	offer=0
 	park(data.car)
 	panel("home","خط فرار")
@@ -153,7 +180,8 @@ func home():
 	button("مرحله قبل",24,329,202,func(): choose(-1),false,stage==0)
 	button("مرحله بعد",242,329,204,func(): choose(1),false,stage>=mini(29,data.level))
 	button("گاراژ و ارتقا",24,407,422,func(): garage(data.car))
-	button("خرید سکه",24,485,422,shop)
+	button("خرید سکه",24,485,259,shop)
+	button("سازندگان",292,485,154,credits)
 	if data.level>=6: notice.text="برد در ۶ مسیر آخر با تغییر مسیر، جایزهٔ اضافه دارد"
 
 func goal():
@@ -170,24 +198,81 @@ func choose(delta):
 
 func garage(id):
 	selected=id
-	orbit=-.8
+	orbit=-2.41
 	park(id)
+	indoor(true)
 	panel("garage","نمایشگاه")
-	button("قبلی",24,128,102,func(): garage(id-1),false,id==0)
-	label_at("%s   %d/10"%[MODELS[id],id+1],130,128,208,60)
-	button("بعدی",344,128,102,func(): garage(id+1),false,id==9)
+	button("‹",24,128,62,func(): garage(id-1),false,id==0)
+	label_at(MODELS[id],88,128,294,60,24)
+	button("›",384,128,62,func(): garage(id+1),false,id==9)
 	label_at("%s   •   %d km/h"%[CLASSES[id],maximum(id)*3.6],10,195,450,50)
 	var owned=data.owned.has(id)
 	var locked=data.level<LOCK[id]
 	var title="قفل تا برد %d  •  %s"%[LOCK[id],money(COST[id])] if locked else ("انتخاب" if owned else "خرید  •  %s سکه"%money(COST[id]))
 	button("انتخاب شده" if data.car==id else title,24,248,422,func(): confirm_car(id),true,locked or data.car==id)
+	button("کارگاه قطعات",24,325,422,func(): workshop(0),false,not owned)
+	button("ارتقای عملکرد",24,399,422,performance_menu,false,not owned)
+	button("بازگشت",24,487,202,home)
+	button("خرید سکه",242,487,204,shop)
+	notice.text="مدل دست‌ساز اولیه" if id==0 else "برای چرخاندن خودرو روی آن بکش"
+
+func performance_menu():
+	panel("performance","ارتقای مشترک")
 	for i in 3:
 		var n=data.tune[i]
 		var desc="کامل" if n>=4 else ("برد مرحله %d"%(6*n+1) if data.level<6*n+1 else "%s سکه"%money(price(i)))
-		button("%s  %d/4   •   %s"%[TUNE[i],n,desc],24,320+67*i,422,func(): upgrade(i),false,n>=4 or data.level<6*n+1)
-	button("بازگشت",24,524,202,home)
-	button("خرید سکه",242,524,204,shop)
-	notice.text="ارتقای مشترک  •  صفر تا صد تقریبی %.1f ثانیه"%(29.5/(ACCEL[id]+data.tune[0]*.42))
+		button("%s  %d/4   •   %s"%[TUNE[i],n,desc],24,163+86*i,422,func(): upgrade(i),false,n>=4 or data.level<6*n+1)
+	button("بازگشت",24,466,422,func(): garage(selected))
+	notice.text="این ارتقا برای همهٔ خودروهاست"
+
+func workshop(k,variant=-1):
+	if not data.owned.has(selected): return
+	part_id=k
+	var kit=equipment(selected)
+	choice=kit[k] if variant<0 else variant
+	var fitted=kit[k]==choice
+	var key="%d-%d-%d"%[selected,k,choice]
+	var price_tag=0 if data.get("parts",[]).has(key) else FEES[k][choice]
+	kit[k]=choice
+	indoor(true)
+	player.setup(selected,Color(COLORS[selected]),kit)
+	bay.display(k,choice)
+	player.visible=not bay.bench.visible
+	panel("parts","کارگاه")
+	for i in PARTS.size():
+		button(PARTS[i],18+87*i,134,82,func(): workshop(i),i==k)
+	button("‹",24,223,63,func(): workshop(k,choice-1),false,choice==0)
+	label_at(OPTIONS[k][choice],90,223,290,60,24)
+	button("›",382,223,63,func(): workshop(k,choice+1),false,choice==OPTIONS[k].size()-1)
+	var effect=["تغییر ظاهر رینگ","چسبندگی  +%d٪"%(choice*7),"پاسخ فرمان  +%d٪"%(choice*10),"شتاب زیر گاز  +%d٪"%(choice*6),"رنگ بدنه"][k]
+	label_at(effect,10,294,450,59,23)
+	var caption="نصب شده" if fitted else ("نصب رایگان" if price_tag==0 else "خرید و نصب  •  %s سکه"%money(price_tag))
+	button(caption,24,370,422,install_part,true,fitted)
+	button("بازگشت",24,469,202,func(): garage(selected))
+	button("خرید سکه",242,469,204,shop)
+	notice.text="قطعات فقط روی همین خودرو نصب می‌شوند"
+
+func install_part():
+	if screen!="parts" or not data.owned.has(selected): return
+	var key="%d-%d-%d"%[selected,part_id,choice]
+	var before=data.duplicate(true)
+	if not data.has("parts"): data.parts=[]
+	if not data.has("kits"): data.kits={}
+	if not data.parts.has(key):
+		var fee=FEES[part_id][choice]
+		if data.cash<fee:
+			notice.text="%s سکه کم داری"%money(fee-data.cash)
+			return
+		data.cash-=fee
+		data.parts.append(key)
+	var kit=equipment(selected)
+	kit[part_id]=choice
+	data.kits[str(selected)]=kit
+	if not persist():
+		data=before
+		notice.text="ذخیره انجام نشد"
+		return
+	workshop(part_id)
 
 func confirm_car(id):
 	if data.owned.has(id) or data.cash<COST[id]:
@@ -221,9 +306,12 @@ func upgrade(i):
 	data.cash-=price(i)
 	data.tune[i]+=1
 	persist()
-	garage(selected)
+	if screen=="performance": performance_menu()
+	else: garage(selected)
 
 func shop():
+	indoor(false)
+	park(data.car)
 	panel("shop","فروشگاه بازار")
 	var y=138
 	for sku in PACKS:
@@ -281,6 +369,8 @@ func money(n):
 func maximum(id): return TOP[id]/3.6+data.tune[0]*2.4
 
 func start():
+	indoor(false)
+	driving_kit=equipment(data.car)
 	model(data.car)
 	offer=0
 	s=0
@@ -324,6 +414,9 @@ func controls():
 	return {"left":Rect2(24,y,138,120),"right":Rect2(176,y,138,120),"gas":Rect2(size.x-164,y-52,140,172),"stop":Rect2(size.x-316,y,136,120),"boost":Rect2(size.x-316,y-110,136,94)}
 
 func _input(e):
+	if screen in ["garage","performance","confirm"] and (e is InputEventScreenDrag or (e is InputEventMouseMotion and e.button_mask&1)) and e.position.x>470:
+		orbit+=e.relative.x*.008
+		drag_delay=4.0
 	if screen!="run": return
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		touches.erase(e.index)
@@ -346,6 +439,7 @@ func _notification(what):
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
 		if screen=="run": pause_game()
 		elif screen=="home": get_tree().quit()
+		elif screen in ["parts","performance","confirm"]: garage(selected)
 		else: home()
 
 func _physics_process(dt):
@@ -358,17 +452,17 @@ func simulate(dt,steering,gas,brake,boost):
 		hud.text=str(ceili(-elapsed))
 		return
 	var drift=brake and abs(steering)>.4 and speed>21
-	turn=lerpf(turn,steering,1-exp(-dt*(7+data.tune[1])))
+	turn=lerpf(turn,steering,1-exp(-dt*(7+data.tune[1])*(1+driving_kit[2]*.10)))
 	var nitro=boost and gas and not brake and tank>0 and speed>16
 	tank=clampf(tank+dt*(-.34/(1+data.tune[2]*.23) if nitro else (.22 if drift else .016)),0,1)
 	var top=maximum(data.car)+(14 if nitro else 0)
-	var force=(ACCEL[data.car]+data.tune[0]*.42)*(1-.48*pow(speed/top,2))+(6 if nitro else 0)
+	var force=(ACCEL[data.car]+data.tune[0]*.42)*(1+.06*driving_kit[3])*(1-.48*pow(speed/top,2))+(6 if nitro else 0)
 	if brake: force=-10 if drift else -26
 	elif not gas: force=-1.6-.0014*speed*speed
 	elif speed>top: force=-6
 	speed=clampf(speed+force*dt,0,maxf(top,speed))
 	var bend=(port.heading(s+2)-port.heading(s-2))*.25
-	lane+=dt*(turn*(5+speed*.09+(3 if drift else 0))+bend*speed*speed*(.38-.043*data.tune[1]))*minf(1,speed/6)
+	lane+=dt*(turn*(5+speed*.09+(3 if drift else 0))+bend*speed*speed*(.38-.043*data.tune[1])/(1+driving_kit[1]*.07))*minf(1,speed/6)
 	if abs(lane)>7.1:
 		damage=true
 		speed=maxf(0,speed-dt*32)
@@ -417,6 +511,8 @@ func simulate(dt,steering,gas,brake,boost):
 
 func camera_update(dt):
 	player.position=port.point(s,lane)
+	port.headlamp.position=port.point(s+1.93,lane,.71)
+	port.headlamp.look_at(port.point(s+14,lane+turn*1.9,-.6))
 	player.rotation.y=port.heading(s)-turn*.115
 	var pos=port.point(s-6.7,lane*.92,2.38)
 	cam.position=cam.position.lerp(pos,1-exp(-dt*17)) if dt else pos
@@ -480,12 +576,24 @@ func audio_setup():
 	add_child(engine_audio)
 
 func _process(dt):
-	if screen=="garage":
-		orbit+=dt*.23
+	if screen in ["garage","performance","confirm","parts"]:
+		drag_delay=maxf(0,drag_delay-dt)
+		if drag_delay==0: orbit+=dt*.19
 		var pivot=player.global_transform
 		var view=Vector3(sin(orbit),0,cos(orbit))
-		cam.position=pivot*Vector3(view.x*6.4,1.56,view.z*6.4)
-		cam.look_at(pivot*(Vector3(-view.z,0,view.x)*1.91+Vector3.UP*.79))
+		var shift=470.0/get_viewport().get_visible_rect().size.y
+		var distance=6.9
+		cam.position=pivot*Vector3(view.x*distance,1.67,view.z*distance)
+		cam.look_at(pivot*(Vector3(-view.z,0,view.x)*shift*2.99+Vector3.UP*.72))
+		if screen=="parts":
+			if part_id<=1:
+				var target=Vector3(-player.track,player.radius,player.front_z)
+				cam.position=target+Vector3(-1.51,.34,-.53)
+				cam.look_at(target+Vector3(.14,0,-.46))
+			elif bay.bench.visible:
+				cam.position=Vector3(.0,1.17,1.81)
+				cam.look_at(Vector3(-.52,1.08,0))
+				bay.bench.rotation.y=sin(orbit*4)*.52
 	if screen!="run":
 		if engine_audio.playing: engine_audio.stop()
 		return
@@ -495,3 +603,17 @@ func _process(dt):
 	var rpm=1.0+1.6*minf(1,fraction*6)+1.2*(fraction*6-gear)
 	engine_audio.pitch_scale=lerpf(engine_audio.pitch_scale,rpm,1-exp(-dt*12))
 	engine_audio.volume_db=-17 if held("gas",KEY_UP) else -25
+
+func credits():
+	panel("credits","سازندگان مدل‌ها")
+	var scroll=ScrollContainer.new()
+	scroll.position=Vector2(19,135)
+	scroll.size=Vector2(433,344)
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	ui.add_child(scroll)
+	var names=Label.new()
+	names.custom_minimum_size.x=407
+	names.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	names.text=FileAccess.get_file_as_string("res://credits.txt")
+	scroll.add_child(names)
+	button("بازگشت",24,497,422,home)

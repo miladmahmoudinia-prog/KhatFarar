@@ -11,3 +11,5 @@ local.properties
 native/.godot/
 native/art/
 *.gd.uid
+models/node_modules/
+models/cache/

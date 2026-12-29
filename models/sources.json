@@ -1,0 +1,42 @@
+{
+  "m5-m5.glb": [
+    "supercar3d/supercar_3D_asssets/5948d1307f673e98aedae591c0d78c834f184713/basic/bmw/m5/m5.glb",
+    "4eabdc5a9ff0234a5eee94fbe642c878ce02dafcde3f6e5205deca831ac9ee5f"
+  ],
+  "urus-2019-urus-2019.glb": [
+    "supercar3d/supercar_3D_asssets/5948d1307f673e98aedae591c0d78c834f184713/basic/lamborghini/urus-2019/urus-2019.glb",
+    "d90d8350cbb7c8134525c3c82ec57ad86a1bc5aebace3f659b7aaab35db39ee6"
+  ],
+  "f40-f40.glb": [
+    "supercar3d/supercar_3D_asssets/5948d1307f673e98aedae591c0d78c834f184713/basic/ferrari/f40/f40.glb",
+    "10bfdf3d1bb99ca0c58e0f42d798eaacc204b83538fbb8caa4875b1ad5aa34e0"
+  ],
+  "huracan-huracan.glb": [
+    "supercar3d/supercar_3D_asssets/5948d1307f673e98aedae591c0d78c834f184713/basic/lamborghini/huracan/huracan.glb",
+    "7414ca134f854086f91d829f1b96bdf01d16f6d5b06d8ad0382989b862871f68"
+  ],
+  "f488-f488.glb": [
+    "supercar3d/supercar_3D_asssets/5948d1307f673e98aedae591c0d78c834f184713/basic/ferrari/f488/f488.glb",
+    "3601818ecd871edeccfb51f69c2d36f8398a45370cee292e8e3ceae0bbb0054c"
+  ],
+  "elva-2021-elva-2021.glb": [
+    "supercar3d/supercar_3D_asssets/5948d1307f673e98aedae591c0d78c834f184713/basic/mclaren/elva-2021/elva-2021.glb",
+    "744a249a61ffa0c2bd4f8a36213614eade53704f48e5108b9b8c4b4060512765"
+  ],
+  "aventador-aventador.glb": [
+    "supercar3d/supercar_3D_asssets/5948d1307f673e98aedae591c0d78c834f184713/basic/lamborghini/aventador/aventador.glb",
+    "78bb593ae50bf4b26dcf1e6524a84f62f18d7be86e4243de25e36d2930d59760"
+  ],
+  "sf90-sf90.glb": [
+    "supercar3d/supercar_3D_asssets/5948d1307f673e98aedae591c0d78c834f184713/basic/ferrari/sf90/sf90.glb",
+    "412e4b787778bd2d4ea3e463a2c4b2c651c86c511674ec48011e610f92d30308"
+  ],
+  "scene.gltf": [
+    "nnamusanga/threejs-bugatti-configurator/54b4a7e790a999f3ae0546f97c7639b9fbf66eac/model/scene.gltf",
+    "6ab8a0e4c1b21fbd694063d1a74723c365040a287e439f42e7ddceab7f7ab8b3"
+  ],
+  "scene.bin": [
+    "nnamusanga/threejs-bugatti-configurator/54b4a7e790a999f3ae0546f97c7639b9fbf66eac/model/scene.bin",
+    "fb60a5f3bf31df378771b3e4c51e5a57cde6e028872a019f363d41a568a37403"
+  ]
+}

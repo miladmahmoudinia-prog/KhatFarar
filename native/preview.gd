@@ -1,0 +1,27 @@
+extends SceneTree
+func _initialize(): call_deferred("capture")
+
+func capture():
+	var g=load("res://main.tscn").instantiate()
+	root.add_child(g)
+	for id in [0,3,7,9,10,11,12]:
+		if id<10:
+			g.garage(id)
+			g.drag_delay=10.0
+		elif id<12:
+			g.data.owned.append(9)
+			g.workshop(0 if id==10 else 3,2)
+		else:
+			g.data.car=4
+			g.start()
+			g.s=179
+			g.elapsed=5
+			g.speed=50
+			g.set_physics_process(false)
+			g.simulate(.016,0.0,true,false,false)
+		for j in 4: await RenderingServer.frame_post_draw
+		var img=root.get_texture().get_image()
+		img.save_jpg("user://preview%d.jpg"%id,.92)
+		img.resize(640,320,Image.INTERPOLATE_LANCZOS)
+		print("KF_PREVIEW_",id," ",Marshalls.raw_to_base64(img.save_jpg_to_buffer(.73)))
+	quit()

@@ -1,5 +1,7 @@
 extends Node3D
 var district=0
+var headlamp=SpotLight3D.new()
+var signs=Node3D.new()
 var groups={}
 var sun=DirectionalLight3D.new()
 var env=Environment.new()
@@ -32,6 +34,13 @@ func _ready():
 	sun.shadow_enabled=true
 	sun.directional_shadow_max_distance=60
 	add_child(road)
+	add_child(signs)
+	add_child(headlamp)
+	headlamp.light_color=Color("dfedff")
+	headlamp.light_energy=7
+	headlamp.spot_range=54
+	headlamp.spot_angle=32
+	headlamp.spot_attenuation=1.1
 	var m=StandardMaterial3D.new()
 	m.albedo_texture=texture("paving")
 	m.normal_enabled=true
@@ -65,6 +74,10 @@ func build(index,length):
 			c.queue_free()
 	groups.clear()
 	var night=index%3==2
+	headlamp.visible=night
+	road.material_override.roughness=.235 if night else .62
+	road.material_override.metallic=.32 if night else .075
+	for sign_node in signs.get_children(): sign_node.queue_free()
 	env.background_energy_multiplier=.23 if night else 1.0
 	env.fog_light_color=Color("43516b") if night else Color("debea7")
 	sun.light_energy=.65 if night else 2.1
@@ -97,6 +110,30 @@ func build(index,length):
 					piece("ffce91" if light else "7090a2",z,lateral-side*8.02,1.8+floor_id*3.2,.09,1.25,17,light)
 				for offset in [-7,-3,1,5]:
 					piece("283544",z+offset,lateral-side*8.1,floors*1.6,.36,floors*3.2,.42)
+			if z%8==0:
+				piece("757e85",z,side*8.54,1.12,.112,.87,.124)
+				piece("939da4",z,side*8.51,1.36,.108,.13,8.94)
+			if z%96==0 and abs(heading(z+18)-heading(z))>.045:
+				for offset in [0,8,16]:
+					var hand=signf(heading(z+18)-heading(z))
+					if side!=hand: continue
+					piece("19232a",z+offset,side*8.35,2.1,1.05,1.1,.12)
+					for dy in [-1,1]:
+						var mark=Basis(Vector3.UP,heading(z+offset))*Basis(Vector3.BACK,side*dy*.63)
+						groups["ffb747"][0].append(Transform3D(mark.scaled_local(Vector3(.608,.16,.073)),point(z+offset-.105,side*8.35,2.1+dy*.169)))
+		if z>0 and z%320==0:
+			for side in [-1,1]: piece("7a8791",z,side*9.4,3.8,.29,7.6,.37)
+			piece("7a8791",z,0,7.3,19,.47,.42)
+			for side in [-1,1]:
+				piece("165858",z,side*3.48,6.45,6.7,1.76,.18)
+				var sign_node=Label3D.new()
+				sign_node.position=point(z-.127,side*3.48,6.45)
+				sign_node.rotation.y=heading(z)
+				sign_node.text=("↑  PORT   "+str(index+1)) if side<0 else ("FINISH   "+str(length-z)+" m" if z<length else "EXIT  ↗")
+				sign_node.font_size=64
+				sign_node.pixel_size=.011
+				sign_node.visibility_range_end=175
+				signs.add_child(sign_node)
 		if z%144==0:
 			piece("495260",z,0,6.8,24,.82,6)
 			for side in [-1,1]: piece("525964",z,10*side,3,1,6,5)
@@ -104,6 +141,7 @@ func build(index,length):
 		piece("eeeeee" if i%2 else "111111",length,i*.5-7.75,.026,.5,.02,1.25)
 	st.generate_tangents()
 	road.mesh=st.commit()
+	var wall_map=texture("wall")
 	for col in groups:
 		var batch=groups[col]
 		var material=StandardMaterial3D.new()
@@ -112,6 +150,10 @@ func build(index,length):
 		material.emission=Color(col)
 		material.emission_energy_multiplier=1.25
 		var mesh=BoxMesh.new()
+		if col in ["67717c","495260","525964"]:
+			material.albedo_texture=wall_map
+			material.uv1_scale=Vector3(1,.54,1)
+			material.roughness=.85
 		mesh.material=material
 		var chunks={}
 		for tr in batch[0]:

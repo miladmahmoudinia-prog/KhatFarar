@@ -5,6 +5,25 @@ func _initialize():
 func test():
 	var g=load("res://main.tscn").instantiate()
 	root.add_child(g)
+	for id in 10:
+		g.garage(id)
+		g._process(.02)
+		assert(g.player.current==id and g.player.axles.size()==2)
+	g.garage(0)
+	g.data.cash=50000
+	for k in 5:
+		g.workshop(k,1)
+		g._process(.03)
+		assert(g.equipment(0)[k]==0)
+		g.install_part()
+		var funds=g.data.cash
+		g.workshop(k,0)
+		g.install_part()
+		g.workshop(k,1)
+		g.install_part()
+		assert(g.equipment(0)[k]==1 and g.equipment(1)[k]==0 and g.data.cash==funds)
+		g.workshop(k,0)
+		g.install_part()
 	g.garage(1)
 	g.data.cash=8000
 	g.acquire(1)

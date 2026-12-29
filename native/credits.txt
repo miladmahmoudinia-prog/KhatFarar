@@ -1,1 +1,25 @@
 Venice Sunset, asphalt_02, concrete_panels by Poly Haven, CC0.
+
+Vehicle meshes • CC BY 4.0 • https://creativecommons.org/licenses/by/4.0/
+
+Adapted for Android: reduced meshes, replacement materials, wheels and lighting. Unofficial models.
+
+Source collection https://github.com/supercar3d/supercar_3D_asssets
+
+"Bmw M5 F90" (https://skfb.ly/pANNF) by RES1N is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+
+"2019 Lamborghini Urus" (https://skfb.ly/pqVNU) by Ddiaz Design is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+
+"Ferrari f40" (https://skfb.ly/oRnMV) by Black Snow is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+
+"2019 Lamborghini Huracán EVO" (https://skfb.ly/pBZKS) by Galaxy Car Showroom is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+
+"2019 Ferrari 488 Pista Spider" (https://skfb.ly/prvMq) by Ddiaz Design is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+
+"2021 McLaren Elva" (https://skfb.ly/prM8F) by Ddiaz Design is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+
+"Lamborghini Aventador with Interior" (https://skfb.ly/ovA69) by BlackCube is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+
+"2023 Ferrari SF90 XX Stradale" (https://skfb.ly/pqNIt) by Ddiaz Design is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+
+This work is based on "Bugatti Veyron 16.4 Super Sport" (https://sketchfab.com/3d-models/bugatti-veyron-164-super-sport-8928a6a2bda541fd8a06da3b990633ad) by DJS (https://sketchfab.com/s.jailen.jones) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

@@ -1,17 +1,12 @@
 extends Node3D
-# length, half-width, roof height, bonnet end, roof end, tyre radius, belt height
-const SHAPES=[
-	[3.84,.83,1.43,-.54,1.16,.299,.86],
-	[4.13,.862,1.39,-.60,.91,.312,.87],
-	[4.49,.89,1.43,-.67,.82,.325,.92],
-	[4.31,.91,1.32,-.53,.61,.337,.86],
-	[4.71,.96,1.34,-.32,.81,.35,.9],
-	[4.42,.97,1.28,-.45,.46,.352,.86],
-	[4.55,.99,1.22,-.92,.34,.36,.83],
-	[4.52,1.01,1.19,-1.03,.22,.366,.8],
-	[4.67,1.02,1.15,-1.17,.16,.37,.79],
-	[4.58,1.04,1.21,-.85,.32,.378,.87]
-]
+var front_z=-1.24
+var rear_z=1.20
+var radius=.30
+var track=.735
+var roof=1.43
+var npc=false
+var installed=[]
+var brake_lights=[]
 var axles=[]
 var paint
 var chassis
@@ -80,8 +75,11 @@ func shell(rows,m):
 	st.generate_normals(true)
 	part(chassis,st.commit(),m,Vector3.ZERO)
 
-func setup(id,color):
-	if current==id: return
+func setup(id,color,kit=[0,0,0,0,0]):
+	if current==id and installed==kit: return
+	installed=kit.duplicate()
+	sirens.clear()
+	brake_lights.clear()
 	current=id
 	for item in get_children():
 		remove_child(item)
@@ -89,60 +87,105 @@ func setup(id,color):
 	axles.clear()
 	chassis=Node3D.new()
 	add_child(chassis)
-	var p=SHAPES[id]
-	var half=p[0]/2
-	var w=p[1]
-	var h=p[2]
-	var front=p[3]
-	var back=p[4]
-	var r=p[5]
-	var belt=p[6]
 	paint=mat(color,.56,.22)
 	paint.clearcoat_enabled=true
 	paint.clearcoat=.8
-	var glass=mat("122433",.55,.105)
-	var black=mat("12161b",.14,.55)
-	var chrome=mat("b6c4ce",.78,.23)
-	var head=mat("d3faff",.1,.22,true)
 	brake_lamp=mat("ec0e22",.12,.18,true)
-	var nose=belt-.12-id*.018
-	var tail=belt+.025
-	var end=half*(.89 if id<2 else .67)
-	var base=.19-id*.006
-	shell([[-half,w*.78,base+.04,nose,w*.69],[-half+.14,w*.94,base,nose+.04,w*.83],[-half*.66,w,base,belt,w*.91],[front,w*.98,base,belt,w*.9],[.16,w*.97,base,belt,w*.87],[half*.61,w,base,tail+.038,w*.92],[half-.16,w*.99,base,tail,w*.94],[half,w*.88,base+.04,tail-.04,w*.84]],paint)
-	shell([[front-.43,w*.86,belt-.08,belt+.015,w*.81],[front+.15,w*.82,belt-.04,h-.052,w*.70],[front+.35,w*.82,belt-.03,h,w*.69],[back,w*.83,belt-.02,h-.02,w*.72],[end,w*.88,belt-.02,tail+.04,w*.82]],glass)
-	shell([[front+.11,w*.71,h-.082,h-.04,w*.67],[front+.36,w*.72,h-.03,h+.016,w*.65],[back,w*.73,h-.056,h+.002,w*.69],[back+.13,w*.74,h-.11,h-.055,w*.68]],paint)
+	if id==0:
+		front_z=-1.24
+		rear_z=1.20
+		radius=.30
+		track=.735
+		roof=1.43
+		hatch()
+	else:
+		read_body(id)
+	fit_wheels(kit[0],kit[1])
+	if kit[4]>0: paint.albedo_color=Color(["ffffff","c21823","1061ca","ffc600","eeeef1","242831"][kit[4]])
+
+func read_body(id):
+	var f=FileAccess.open("res://art/car%d%s.bin"%[id,"_traffic" if npc else ""],FileAccess.READ)
+	front_z=f.get_float()
+	rear_z=f.get_float()
+	radius=f.get_float()
+	track=f.get_float()
+	roof=f.get_float()
+	var glass=mat("182a3e",.66,.105)
+	var materials=[paint,mat("202329",.22,.47),glass,brake_lamp,mat("c7ecff",.22,.18,true),mat("a6b0bd",.84,.22),mat("697582",.57,.14)]
+	while f.get_position()<f.get_length():
+		var which=f.get_32()
+		var count=f.get_32()
+		var length=f.get_32()
+		var arrays=[]
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX]=f.get_buffer(count*12).to_vector3_array()
+		arrays[Mesh.ARRAY_NORMAL]=f.get_buffer(count*12).to_vector3_array()
+		arrays[Mesh.ARRAY_INDEX]=f.get_buffer(length*4).to_int32_array()
+		var mesh=ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		part(chassis,mesh,materials[which],Vector3.ZERO)
+
+func hatch():
+	var trim=mat("181c25")
+	var glass=mat("142638",.54,.12)
+	var white=mat("d3f1ff",.12,.14,true)
+	shell([[-1.92,.56,.23,.55,.49],[-1.83,.737,.175,.633,.618],[-1.57,.806,.167,.729,.705],[-1.24,.836,.167,.806,.766],[-.91,.833,.159,.86,.769],[.1,.818,.153,.875,.761],[1.16,.842,.15,.954,.783],[1.58,.81,.161,.972,.729],[1.83,.734,.21,.949,.67],[1.91,.623,.239,.868,.58]],paint)
+	shell([[-1.02,.746,.793,.87,.688],[-.58,.73,.836,1.185,.648],[-.264,.719,.841,1.367,.615],[.18,.721,.847,1.415,.625],[1.02,.709,.882,1.378,.604],[1.37,.694,.9,1.28,.577],[1.787,.68,.921,.968,.621]],glass)
+	shell([[-.31,.642,1.315,1.368,.605],[.03,.658,1.374,1.426,.61],[.64,.654,1.38,1.439,.601],[1.17,.648,1.331,1.4,.616],[1.41,.626,1.269,1.34,.59]],paint)
 	for side in [-1,1]:
-		for z in [front+.23,back-.08]:
-			box(chassis,paint,Vector3(side*w*.795,(h+belt)/2,z),Vector3(.063,h-belt,.092)).rotation.z=side*.19
-		box(chassis,glass,Vector3(side*(w+.052),belt+.105,front-.07),Vector3(.21,.09,.16))
-		box(chassis,chrome,Vector3(side*w*.979,belt-.117,.14),Vector3(.033,.035,.16))
-		box(chassis,black,Vector3(side*w*.97,base+.05,0),Vector3(.076,.097,half*.89))
-		box(chassis,head,Vector3(side*w*.585,nose-.068,-half-.005),Vector3(.37,.105-id*.006,.033))
-		box(chassis,brake_lamp,Vector3(side*w*.619,tail-.149,half+.003),Vector3(.32+id*.025,.145-id*.01,.043))
-		box(chassis,black,Vector3(side*w*.62,base+.135,half),Vector3(.19,.084,.085))
-		if id>=6: box(chassis,black,Vector3(side*w*.992,belt-.22,.68),Vector3(.036,.235,.38)).rotation.x=-.25
-	box(chassis,black,Vector3(0,nose-.237,-half),Vector3(w*.94,.184,.073))
-	box(chassis,black,Vector3(0,base+.086,half),Vector3(w*1.52,.152,.04))
-	box(chassis,chrome,Vector3(0,tail-.256,half+.021),Vector3(.411,.118,.031))
-	if id>=5:
-		for side in [-1,1]: box(chassis,black,Vector3(side*.54,tail+.085,half-.23),Vector3(.038,.25,.07))
-		box(chassis,black,Vector3(0,tail+.22,half-.23),Vector3(1.86,.047,.21))
-	for z in [-half*.643,half*.634]:
+		box(chassis,trim,Vector3(side*.824,.426,.012),Vector3(.028,.075,1.72))
+		box(chassis,trim,Vector3(side*.716,1.115,.315),Vector3(.045,.49,.089)).rotation.z=side*.144
+		box(chassis,paint,Vector3(side*.686,1.135,1.331),Vector3(.093,.52,.193)).rotation.x=-.69
+		box(chassis,paint,Vector3(side*.851,.947,-.64),Vector3(.185,.11,.14))
+		for z in [.157,1.02]:
+			box(chassis,trim,Vector3(side*.802,.787,z),Vector3(.038,.031,.13))
+		box(chassis,brake_lamp,Vector3(side*.644,.793,1.834),Vector3(.185,.226,.083)).rotation.y=side*.42
+		box(chassis,white,Vector3(side*.555,.584,-1.827),Vector3(.336,.113,.11)).rotation.y=-side*.44
+	box(chassis,trim,Vector3(0,.333,-1.9),Vector3(.825,.186,.07))
+	box(chassis,trim,Vector3(0,.412,1.901),Vector3(1.235,.072,.054))
+	box(chassis,mat("dce0df"),Vector3(0,.577,1.923),Vector3(.444,.112,.014))
+	box(chassis,brake_lamp,Vector3(0,1.321,1.427),Vector3(.353,.034,.028))
+
+func torus(parent,m,pos,inner,outer):
+	var mesh=TorusMesh.new()
+	mesh.inner_radius=inner
+	mesh.outer_radius=outer
+	mesh.rings=32
+	mesh.ring_segments=10
+	var o=part(parent,mesh,m,pos)
+	o.rotation.z=PI/2
+	return o
+
+func fit_wheels(rim,tyre):
+	var rubber=mat("111216",.04,.84)
+	var alloy=mat(["a4abb4","dededd","927041","3e4148"][rim],.78,.23)
+	var steel=mat("565b62",.69,.41)
+	var r=radius
+	var width=(.19 if current==0 else .265)+tyre*.014
+	for z in [front_z,rear_z]:
 		var axle=Node3D.new()
 		add_child(axle)
 		axle.position=Vector3(0,r,z)
 		axles.append(axle)
 		for side in [-1,1]:
-			disc(axle,black,Vector3(side*(w-.065),0,0),r,.21)
-			disc(axle,chrome,Vector3(side*(w+.041),0,0),r*.736,.018)
-			disc(axle,black,Vector3(side*(w+.053),0,0),r*.682,.015)
-			for i in range(5+id%4):
-				var angle=TAU*i/(5+id%4)
-				box(axle,chrome,Vector3(side*(w+.067),0,0),Vector3(.024,.033,r*1.39)).rotation.x=angle
-
+			var x=track*side
+			var face=x+side*width*.5
+			disc(axle,rubber,Vector3(x,0,0),r*.974,width*.93)
+			var bead=torus(axle,rubber,Vector3(x,0,0),r*.62,r)
+			bead.scale.y=width/(r*.38)
+			if not npc:
+				for groove in range(3-tyre):
+					torus(axle,mat("07080a"),Vector3(x+(groove-(2-tyre)*.5)*.045,0,0),r*.972,r*1.003)
+			disc(axle,steel,Vector3(face,0,0),r*.59,.026)
+			torus(axle,alloy,Vector3(face+side*.013,0,0),r*.63,r*.748)
+			disc(axle,alloy,Vector3(face+side*.037,0,0),r*.175,.062)
+			var spokes=[5,7,10,6][rim]
+			for i in spokes:
+				var a=TAU*i/spokes
+				var at=Vector3(face+side*.032,cos(a)*r*.388,sin(a)*r*.388)
+				box(axle,alloy,at,Vector3(.043,r*.636,[.055,.031,.022,.069][rim])).rotation.x=a+rim*.055
 func animate(distance,turn,braking):
-	wheels=fmod(wheels-distance/SHAPES[current][5],TAU)
+	wheels=fmod(wheels-distance/radius,TAU)
 	for a in axles: a.rotation.x=wheels
 	axles[0].rotation.y=-turn*.2
 	chassis.rotation.z=lerpf(chassis.rotation.z,-turn*.036,.18)
@@ -154,7 +197,7 @@ func police(on,time):
 	if on and sirens.is_empty():
 		for side in [-1,1]:
 			var m=mat("ff1323" if side<0 else "127dff",.2,.22,true)
-			var lamp=box(chassis,m,Vector3(side*.22,SHAPES[current][2]+.08,0),Vector3(.42,.12,.19))
+			var lamp=box(chassis,m,Vector3(side*.22,roof+.08,0),Vector3(.42,.12,.19))
 			sirens.append(lamp)
 	for i in sirens.size():
 		sirens[i].visible=on
