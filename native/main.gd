@@ -29,6 +29,8 @@ var tank=1.0
 var heat=0.0
 var elapsed=0.0
 var cooldown=0.0
+var damage=false
+var bonus_text=""
 var touches={}
 var hud
 var notice
@@ -43,10 +45,11 @@ var rng=RandomNumberGenerator.new()
 func _ready():
 	var config=ConfigFile.new()
 	if config.load(PATH)==OK: data.merge(config.get_value("save","career",{}),true)
-	font.font_names=PackedStringArray(["Noto Sans Arabic","Tahoma","DejaVu Sans"])
+	font.font_names=PackedStringArray(["Noto Sans Arabic","Tahoma","DejaVu Sans","sans-serif"])
 	add_child(port)
 	add_child(cam)
 	add_child(ui)
+	audio_setup()
 	cam.far=340
 	cam.fov=57
 	
@@ -151,6 +154,7 @@ func home():
 	button("مرحله بعد",242,329,204,func(): choose(1),false,stage>=mini(29,data.level))
 	button("گاراژ و ارتقا",24,407,422,func(): garage(data.car))
 	button("خرید سکه",24,485,422,shop)
+	if data.level>=6: notice.text="برد در ۶ مسیر آخر با تغییر مسیر، جایزهٔ اضافه دارد"
 
 func goal():
 	if stage%3==1: return "کمتر از %d ثانیه"%limit()
@@ -166,6 +170,7 @@ func choose(delta):
 
 func garage(id):
 	selected=id
+	orbit=-.8
 	park(id)
 	panel("garage","نمایشگاه")
 	button("قبلی",24,128,102,func(): garage(id-1),false,id==0)
@@ -178,11 +183,11 @@ func garage(id):
 	button("انتخاب شده" if data.car==id else title,24,248,422,func(): confirm_car(id),true,locked or data.car==id)
 	for i in 3:
 		var n=data.tune[i]
-		var desc="کامل" if n>=4 else ("برد مرحله %d"%(6*n+1) if data.level<6*n+1 else "%d سکه"%price(i))
+		var desc="کامل" if n>=4 else ("برد مرحله %d"%(6*n+1) if data.level<6*n+1 else "%s سکه"%money(price(i)))
 		button("%s  %d/4   •   %s"%[TUNE[i],n,desc],24,320+67*i,422,func(): upgrade(i),false,n>=4 or data.level<6*n+1)
 	button("بازگشت",24,524,202,home)
 	button("خرید سکه",242,524,204,shop)
-	notice.text="ارتقاها بین خودروها مشترک‌اند"
+	notice.text="ارتقای مشترک  •  صفر تا صد تقریبی %.1f ثانیه"%(29.5/(ACCEL[id]+data.tune[0]*.42))
 
 func confirm_car(id):
 	if data.owned.has(id) or data.cash<COST[id]:
@@ -198,7 +203,7 @@ func acquire(id):
 	if data.level<LOCK[id]: return
 	if not data.owned.has(id):
 		if data.cash<COST[id]:
-			notice.text="%d سکه کم داری"%(COST[id]-data.cash)
+			notice.text="%s سکه کم داری"%money(COST[id]-data.cash)
 			return
 		data.cash-=COST[id]
 		data.owned.append(id)
@@ -255,7 +260,9 @@ func delivery(sku,token):
 			feedback("ذخیره نشد، خرید را بازیابی کن")
 			return
 		if service: service.call("consume",token)
-		if screen=="shop": shop()
+		if screen=="shop":
+			busy=false
+			shop()
 		elif screen=="home": home()
 		elif screen=="garage": garage(selected)
 		elif screen=="result": result()
@@ -282,6 +289,7 @@ func start():
 	heat=0
 	elapsed=-2.5
 	cooldown=0
+	damage=false
 	lane=-2
 	tank=1
 	rng.seed=1234+stage
@@ -290,7 +298,11 @@ func start():
 		bot.s=[0,6,6,116,227][i]
 		bot.lane=[-6,2,6,2,-2][i]
 		bot.v=0.0 if i<3 else 21.0
-		bot.car.visible=i>=3 or not (stage%3!=0) or (i==0 and stage%3==2)
+		if i==0 and stage%3==2: bot.s=-6.1
+		bot.car.position=port.point(bot.s,bot.lane)
+		bot.car.rotation.y=port.heading(bot.s)
+		bot.car.visible=i>=3 or stage%3==0 or (i==0 and stage%3==2)
+		if i==0: bot.car.police(stage%3==2,0)
 		if i==0: bot.car.paint.albedo_color=Color("102039") if stage%3==2 else Color("2c89ad")
 	race_hud()
 	camera_update(0)
@@ -358,6 +370,7 @@ func simulate(dt,steering,gas,brake,boost):
 	var bend=(port.heading(s+2)-port.heading(s-2))*.25
 	lane+=dt*(turn*(5+speed*.09+(3 if drift else 0))+bend*speed*speed*(.38-.043*data.tune[1]))*minf(1,speed/6)
 	if abs(lane)>7.1:
+		damage=true
 		speed=maxf(0,speed-dt*32)
 		lane=clampf(lane,-7.1,7.1)
 	s+=speed*dt
@@ -368,8 +381,9 @@ func simulate(dt,steering,gas,brake,boost):
 		var bot=rivals[i]
 		if not bot.car.visible: continue
 		if chase and i==0:
-			bot.s=s-12+heat*9
-			bot.lane=clampf(lane+2.6,-6,6)
+			bot.car.police(true,elapsed)
+			bot.s=s-6.1+heat*5.7
+			bot.lane=lane+(-2.6 if lane>0 else 2.6)
 		else:
 			if i<3:
 				var target=42.0+stage*1.4-i*.95+sin(elapsed*.64+i)*1.6
@@ -383,6 +397,7 @@ func simulate(dt,steering,gas,brake,boost):
 				bot.lane=-6+rng.randi_range(0,3)*4
 			if i<3 and bot.s>s: rank+=1
 			if abs(bot.s-s)<4.1 and abs(bot.lane-lane)<2.06 and cooldown<=0:
+				damage=true
 				speed*=.61
 				heat+=.2
 				cooldown=1.1
@@ -415,6 +430,18 @@ func finish(win):
 	if first:
 		data.level+=1
 		coins+=income(stage)
+	bonus_text=""
+	if win and not first:
+		var recent=data.get("recent",[])
+		var touring=data.level>=6 and stage>=data.level-6 and not recent.has(stage)
+		if touring:
+			recent.push_front(stage)
+			data.recent=recent.slice(0,3)
+			coins+=income(data.level-1)
+			bonus_text="تنوع مسیر"
+		if not damage:
+			coins+=income(stage)/2
+			bonus_text+="  •  بدون برخورد" if touring else "بدون برخورد"
 	data.cash+=coins
 	offer=ceili(income(stage)*.5) if coins else 0
 	last_result=("پیروز شدی" if win else "این بار نشد")+"   •   "+money(coins)+" سکه"
@@ -423,7 +450,8 @@ func finish(win):
 
 func result():
 	panel("result","پایان مسابقه")
-	label_at(last_result,10,140,450,54)
+	label_at(last_result,10,124,450,54)
+	label_at(bonus_text,10,173,450,37,19,Color("79f6dc"))
 	button("تلاش مجدد رایگان",24,216,422,start,true)
 	if offer and service and service.call("canWatch"):
 		button("تماشای ویدیو  •  %d سکه بیشتر"%offer,24,295,422,func(): request("reward"),false,busy)
@@ -431,3 +459,39 @@ func result():
 	button("خانه",24,452,422,home)
 	if data.level in LOCK and not data.owned.has(LOCK.find(data.level)):
 		notice.text="قابل خرید در نمایشگاه  •  "+MODELS[LOCK.find(data.level)]
+
+var engine_audio=AudioStreamPlayer.new()
+var orbit=0.0
+func audio_setup():
+	var wave=AudioStreamWAV.new()
+	wave.mix_rate=22050
+	wave.format=AudioStreamWAV.FORMAT_16_BITS
+	wave.loop_mode=AudioStreamWAV.LOOP_FORWARD
+	wave.loop_end=22050
+	var samples=PackedByteArray()
+	samples.resize(44100)
+	for i in 22050:
+		var phase=TAU*i/22050
+		var cycle=phase*48+.15*sin(phase*24)
+		var pulse=sin(cycle)+.48*sin(cycle*2)+.32*sin(cycle*3)+.12*sin(cycle*6)+.14*sin(phase*24)
+		samples.encode_s16(i*2,int(12500*pulse))
+	wave.data=samples
+	engine_audio.stream=wave
+	add_child(engine_audio)
+
+func _process(dt):
+	if screen=="garage":
+		orbit+=dt*.23
+		var pivot=player.global_transform
+		var view=Vector3(sin(orbit),0,cos(orbit))
+		cam.position=pivot*Vector3(view.x*6.4,1.56,view.z*6.4)
+		cam.look_at(pivot*(Vector3(-view.z,0,view.x)*1.91+Vector3.UP*.79))
+	if screen!="run":
+		if engine_audio.playing: engine_audio.stop()
+		return
+	if not engine_audio.playing: engine_audio.play()
+	var fraction=clampf(speed/maximum(data.car),0,.999)
+	var gear=mini(5,int(fraction*6))
+	var rpm=1.0+1.6*minf(1,fraction*6)+1.2*(fraction*6-gear)
+	engine_audio.pitch_scale=lerpf(engine_audio.pitch_scale,rpm,1-exp(-dt*12))
+	engine_audio.volume_db=-17 if held("gas",KEY_UP) else -25

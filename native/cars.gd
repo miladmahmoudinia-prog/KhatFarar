@@ -77,7 +77,7 @@ func shell(rows,m):
 			for i in range(1,ring.size()-1):
 				for v in [ring[0],ring[i],ring[i+1]]: st.add_vertex(v)
 		prev=ring
-	st.generate_normals()
+	st.generate_normals(true)
 	part(chassis,st.commit(),m,Vector3.ZERO)
 
 func setup(id,color):
@@ -148,3 +148,14 @@ func animate(distance,turn,braking):
 	chassis.rotation.z=lerpf(chassis.rotation.z,-turn*.036,.18)
 	chassis.rotation.x=lerpf(chassis.rotation.x,-.022 if braking else 0.0,.13)
 	brake_lamp.emission_energy_multiplier=3.0 if braking else .66
+
+var sirens=[]
+func police(on,time):
+	if on and sirens.is_empty():
+		for side in [-1,1]:
+			var m=mat("ff1323" if side<0 else "127dff",.2,.22,true)
+			var lamp=box(chassis,m,Vector3(side*.22,SHAPES[current][2]+.08,0),Vector3(.42,.12,.19))
+			sirens.append(lamp)
+	for i in sirens.size():
+		sirens[i].visible=on
+		sirens[i].material_override.emission_energy_multiplier=5 if (int(time*9)&1)==i else .05

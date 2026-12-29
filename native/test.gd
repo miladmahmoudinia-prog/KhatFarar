@@ -39,6 +39,14 @@ func test():
 			quit(1)
 			return
 	g.acquire(1)
+	var old_cash=g.data.cash
+	g.start()
+	g.finish(true)
+	assert(g.data.cash-old_cash==g.income(29)*2.5)
+	old_cash=g.data.cash
+	g.start()
+	g.finish(true)
+	assert(g.data.cash-old_cash==g.income(29)*1.5)
 	var before=g.data.cash
 	g.acquire(1)
 	assert(g.data.cash==before)
