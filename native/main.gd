@@ -384,7 +384,6 @@ func delivery(sku,token):
 		if screen=="shop":
 			busy=false
 			shop()
-		elif screen=="paused": race_hud()
 		elif screen=="home": home()
 		elif screen=="garage": garage(selected)
 		elif screen=="result": result()

@@ -66,6 +66,7 @@ func setup(id,color,kit=[0,0,0,0,0]):
 	paint.clearcoat=.8
 	brake_lamp=mat("ec0e22",.12,.18,true)
 	read_body(id)
+	contact()
 	fit_wheels(kit[0],kit[1])
 	if kit[4]>0: paint.albedo_color=Color(["ffffff","c21823","1061ca","ffc600","eeeef1","242831"][kit[4]])
 
@@ -156,3 +157,25 @@ func police(on,time):
 	for i in sirens.size():
 		sirens[i].visible=on
 		sirens[i].material_override.emission_energy_multiplier=5 if (int(time*9)&1)==i else .05
+
+# Soft contact under the tyres even when dynamic shadows are disabled.
+static var contact_material: StandardMaterial3D
+func contact():
+	if not contact_material:
+		var texture=GradientTexture2D.new()
+		texture.width=64
+		texture.height=64
+		texture.fill=GradientTexture2D.FILL_RADIAL
+		texture.fill_from=Vector2(.5,.5)
+		texture.fill_to=Vector2(1,.5)
+		texture.gradient=Gradient.new()
+		texture.gradient.offsets=PackedFloat32Array([0,.52,1])
+		texture.gradient.colors=PackedColorArray([Color(0,0,0,.8),Color(0,0,0,.67),Color(0,0,0,0)])
+		contact_material=StandardMaterial3D.new()
+		contact_material.albedo_texture=texture
+		contact_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		contact_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	var plane=PlaneMesh.new()
+	plane.size=Vector2(track*3.6,(rear_z-front_z)*2.1)
+	var shadow=part(self,plane,contact_material,Vector3(0,.039,0))
+	shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

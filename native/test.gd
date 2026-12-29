@@ -84,7 +84,12 @@ func test():
 	var before=g.data.cash
 	g.acquire(1)
 	assert(g.data.cash==before)
+	g.start()
+	g.pause_game()
 	g.delivery("kf_15000","one")
+	g.start()
+	g.pause_game()
 	g.delivery("kf_15000","one")
+	assert(g.screen=="paused")
 	assert(g.data.cash==before+15000)
 	quit()

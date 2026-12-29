@@ -49,3 +49,26 @@ func _draw():
 	strip(w-215,76,193,5,charge,Color("3bdfff"))
 	if race.cooldown>.85:
 		draw_rect(Rect2(Vector2.ZERO,size),Color(1,.12,.02,(race.cooldown-.85)*.65),false,24)
+	draw_route()
+
+func draw_route():
+	var origin=Vector2(103,218)
+	var port=race.port
+	var heading=port.heading(race.s)
+	var start=port.point(race.s)
+	var path=PackedVector2Array()
+	for distance in range(-20,161,6):
+		var v=(port.point(race.s+distance)-start).rotated(Vector3.UP,-heading)
+		if absf(v.x)>112 or Vector2(v.x,v.z).length()*.73>117: break
+		path.append(origin+Vector2(v.x,v.z)*.73)
+	draw_rect(Rect2(14,86,178,164),Color("08131fb5"))
+	draw_polyline(path,Color("263849"),16,true)
+	draw_polyline(path,Color("ccd9e2"),10,true)
+	for car in race.rivals:
+		if not car.car.visible: continue
+		var point=(car.car.position-start).rotated(Vector3.UP,-heading)
+		var pin=origin+Vector2(point.x,point.z)*.73
+		if Rect2(19,91,168,154).has_point(pin):
+			draw_circle(pin,4,Color("ff6636"))
+	var here=origin+Vector2.RIGHT*race.lane*.73
+	draw_colored_polygon(PackedVector2Array([here+Vector2(0,-10),here+Vector2(-8,8),here+Vector2(0,5),here+Vector2(8,8)]),Color("00deff"))
