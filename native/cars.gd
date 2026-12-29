@@ -49,32 +49,6 @@ func disc(parent,m,pos,r,depth):
 	o.rotation.z=PI/2
 	return o
 
-func shell(rows,m):
-	var st=SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var prev=[]
-	for row in rows:
-		var z=row[0]
-		var w=row[1]
-		var low=row[2]
-		var hi=row[3]
-		var top=row[4]
-		var ring=[]
-		for side in [-1,1]:
-			var edge=[Vector3(w*.94*side,low,z),Vector3(w*side,low+(hi-low)*.27,z),Vector3(w*side,low+(hi-low)*.67,z),Vector3(top*side,hi-.032,z),Vector3(top*.8*side,hi,z)]
-			if side==1: edge.reverse()
-			ring.append_array(edge)
-		if prev:
-			for i in ring.size():
-				var j=(i+1)%ring.size()
-				for v in [prev[i],ring[i],prev[j],prev[j],ring[i],ring[j]]: st.add_vertex(v)
-		if not prev or row==rows.back():
-			for i in range(1,ring.size()-1):
-				for v in [ring[0],ring[i],ring[i+1]]: st.add_vertex(v)
-		prev=ring
-	st.generate_normals(true)
-	part(chassis,st.commit(),m,Vector3.ZERO)
-
 func setup(id,color,kit=[0,0,0,0,0]):
 	if current==id and installed==kit: return
 	installed=kit.duplicate()
@@ -91,15 +65,7 @@ func setup(id,color,kit=[0,0,0,0,0]):
 	paint.clearcoat_enabled=true
 	paint.clearcoat=.8
 	brake_lamp=mat("ec0e22",.12,.18,true)
-	if id==0:
-		front_z=-1.24
-		rear_z=1.20
-		radius=.30
-		track=.735
-		roof=1.43
-		hatch()
-	else:
-		read_body(id)
+	read_body(id)
 	fit_wheels(kit[0],kit[1])
 	if kit[4]>0: paint.albedo_color=Color(["ffffff","c21823","1061ca","ffc600","eeeef1","242831"][kit[4]])
 
@@ -124,27 +90,6 @@ func read_body(id):
 		var mesh=ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 		part(chassis,mesh,materials[which],Vector3.ZERO)
-
-func hatch():
-	var trim=mat("181c25")
-	var glass=mat("142638",.54,.12)
-	var white=mat("d3f1ff",.12,.14,true)
-	shell([[-1.92,.56,.23,.55,.49],[-1.83,.737,.175,.633,.618],[-1.57,.806,.167,.729,.705],[-1.24,.836,.167,.806,.766],[-.91,.833,.159,.86,.769],[.1,.818,.153,.875,.761],[1.16,.842,.15,.954,.783],[1.58,.81,.161,.972,.729],[1.83,.734,.21,.949,.67],[1.91,.623,.239,.868,.58]],paint)
-	shell([[-1.02,.746,.793,.87,.688],[-.58,.73,.836,1.185,.648],[-.264,.719,.841,1.367,.615],[.18,.721,.847,1.415,.625],[1.02,.709,.882,1.378,.604],[1.37,.694,.9,1.28,.577],[1.787,.68,.921,.968,.621]],glass)
-	shell([[-.31,.642,1.315,1.368,.605],[.03,.658,1.374,1.426,.61],[.64,.654,1.38,1.439,.601],[1.17,.648,1.331,1.4,.616],[1.41,.626,1.269,1.34,.59]],paint)
-	for side in [-1,1]:
-		box(chassis,trim,Vector3(side*.824,.426,.012),Vector3(.028,.075,1.72))
-		box(chassis,trim,Vector3(side*.716,1.115,.315),Vector3(.045,.49,.089)).rotation.z=side*.144
-		box(chassis,paint,Vector3(side*.686,1.135,1.331),Vector3(.093,.52,.193)).rotation.x=-.69
-		box(chassis,paint,Vector3(side*.851,.947,-.64),Vector3(.185,.11,.14))
-		for z in [.157,1.02]:
-			box(chassis,trim,Vector3(side*.802,.787,z),Vector3(.038,.031,.13))
-		box(chassis,brake_lamp,Vector3(side*.644,.793,1.834),Vector3(.185,.226,.083)).rotation.y=side*.42
-		box(chassis,white,Vector3(side*.555,.584,-1.827),Vector3(.336,.113,.11)).rotation.y=-side*.44
-	box(chassis,trim,Vector3(0,.333,-1.9),Vector3(.825,.186,.07))
-	box(chassis,trim,Vector3(0,.412,1.901),Vector3(1.235,.072,.054))
-	box(chassis,mat("dce0df"),Vector3(0,.577,1.923),Vector3(.444,.112,.014))
-	box(chassis,brake_lamp,Vector3(0,1.321,1.427),Vector3(.353,.034,.028))
 
 func torus(parent,m,pos,inner,outer):
 	var mesh=TorusMesh.new()

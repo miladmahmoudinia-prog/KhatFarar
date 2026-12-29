@@ -1,8 +1,8 @@
 extends Node3D
 const Car=preload("res://cars.gd")
 const Port=preload("res://port.gd")
-const MODELS=["هاچ‌بک شهری","BMW M5 F90","Lamborghini Urus","Ferrari F40","Huracán EVO","Ferrari 488 Pista","McLaren Elva","Aventador","Ferrari SF90 XX","Veyron Super Sport"]
-const CLASSES=["هاچ‌بک شهری","بی‌ام‌و","لامبورگینی","فراری","لامبورگینی","فراری","مک‌لارن","لامبورگینی","فراری","بوگاتی"]
+const MODELS=["پژو ۲۰۶","BMW M5 F90","Lamborghini Urus","Ferrari F40","Huracán EVO","Ferrari 488 Pista","McLaren Elva","Aventador","Ferrari SF90 XX","Veyron Super Sport"]
+const CLASSES=["پژو ۲۰۶","بی‌ام‌و","لامبورگینی","فراری","لامبورگینی","فراری","مک‌لارن","لامبورگینی","فراری","بوگاتی"]
 const PARTS=["رینگ","تایر","فرمان","توربو","رنگ"]
 const OPTIONS=[["پنج‌پره","هفت‌پره نقره‌ای","فورج برنز","گرافیت"],["شهری","اسپرت","نیمه‌اسلیک"],["استاندارد","فرمان اسپرت","فرمان پیست"],["استاندارد","توربو تک","توربو مسابقه"],["فابریک","قرمز","آبی","زرد","سفید","دودی"]]
 const FEES=[[0,1600,3700,6200],[0,2600,7300],[0,2100,5400],[0,6100,17500],[0,1200,1200,1800,1500,2400]]
@@ -214,7 +214,7 @@ func garage(id):
 	button("ارتقای عملکرد",24,399,422,performance_menu,false,not owned)
 	button("بازگشت",24,487,202,home)
 	button("خرید سکه",242,487,204,shop)
-	notice.text="مدل دست‌ساز اولیه" if id==0 else "برای چرخاندن خودرو روی آن بکش"
+	notice.text="برای چرخاندن خودرو روی آن بکش"
 
 func performance_menu():
 	panel("performance","ارتقای مشترک")

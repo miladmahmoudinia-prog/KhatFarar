@@ -4,7 +4,7 @@
 
 ## Development
 
-Run `npm ci --prefix models --ignore-scripts && node models/bake.mjs && python3 prepare.py` with Node 22 and curl from the repository root, then open native/project.godot in Godot 4.5.1 or later. Arrow keys steer, accelerate and brake. Space activates nitro. Touch controls are intended for landscape phones. The garage uses a custom hatchback and nine third-party meshes with replacement materials and running gear. Pinned source URLs and checksums are in models/sources.json. No manufacturer affiliation is implied. Roads use a common procedural city kit. See native/credits.txt.
+Run `npm ci --prefix models --ignore-scripts && node models/bake.mjs && python3 prepare.py` with Node 22 and curl from the repository root, then open native/project.godot in Godot 4.5.1 or later. Arrow keys steer, accelerate and brake. Space activates nitro. Touch controls are intended for landscape phones. The garage uses ten third-party meshes with replacement materials and running gear. Pinned source URLs and checksums are in models/sources.json. No manufacturer affiliation is implied. Roads use a common procedural city kit. See native/credits.txt.
 
 Run the simulation only in a clean, temporary profile:
 ```sh

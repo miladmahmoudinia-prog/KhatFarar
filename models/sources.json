@@ -38,5 +38,9 @@
   "scene.bin": [
     "nnamusanga/threejs-bugatti-configurator/54b4a7e790a999f3ae0546f97c7639b9fbf66eac/model/scene.bin",
     "fb60a5f3bf31df378771b3e4c51e5a57cde6e028872a019f363d41a568a37403"
+  ],
+  "206-206.glb": [
+    "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-146/33657ac0e044493daf495d45424ead7a.glb",
+    "cc2da3661ff899379e3f7fe29cfb2460b0d549afd6a38ffc12867bd49ef52b69"
   ]
 }

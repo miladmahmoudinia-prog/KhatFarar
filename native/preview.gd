@@ -19,6 +19,7 @@ func capture():
 			g.speed=50
 			g.set_physics_process(false)
 			g.simulate(.016,0.0,true,false,false)
+			g.camera_update(0)
 		for j in 4: await RenderingServer.frame_post_draw
 		var img=root.get_texture().get_image()
 		img.save_jpg("user://preview%d.jpg"%id,.92)
