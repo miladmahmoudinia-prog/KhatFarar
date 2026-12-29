@@ -8,3 +8,6 @@ local.properties
 *.aab
 .env*
 .DS_Store
+native/.godot/
+native/art/
+*.gd.uid

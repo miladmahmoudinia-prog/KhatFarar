@@ -1,12 +1,45 @@
-plugins { id 'com.android.application' version '8.10.1' }
+plugins {
+    id 'com.android.application' version '8.10.1'
+    id 'org.jetbrains.kotlin.android' version '2.1.21'
+}
 android {
     namespace 'ir.neonshift.race'
     compileSdk 36
+    buildFeatures { buildConfig true }
     defaultConfig {
         applicationId 'ir.neonshift.race'
         minSdk 26
         targetSdk 36
-        versionCode 13
-        versionName '1.2.1'
+        versionCode 14
+        versionName '2.0.0-alpha1'
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
+        ['BAZAAR_RSA','TAPSELL_KEY','TAPSELL_ZONE'].each { key ->
+            def value = providers.gradleProperty(key).orElse(providers.environmentVariable(key)).getOrElse('')
+            buildConfigField 'String', key, groovy.json.JsonOutput.toJson(value.trim())
+        }
     }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    sourceSets.main.assets.srcDirs = ["$buildDir/portAssets"]
+    androidResources { noCompress += ['bin','gd','godot','tscn'] }
+}
+tasks.register('extractPort', Exec) {
+    workingDir rootProject.projectDir
+    commandLine 'python3', 'prepare.py'
+}
+tasks.register('portAssets', Sync) {
+    dependsOn 'extractPort'
+    from '../native'
+    include 'project.godot','main.tscn','cars.gd','port.gd','main.gd','art/**','credits.txt'
+    into "$buildDir/portAssets"
+}
+preBuild.dependsOn 'portAssets'
+dependencies {
+    implementation 'org.godotengine:godot:4.5.1.stable'
+    implementation 'androidx.fragment:fragment-ktx:1.8.8'
+    implementation 'com.github.cafebazaar.Poolakey:poolakey:2.3.0'
+    implementation 'ir.tapsell.plus:tapsell-plus-sdk-android:2.3.3'
 }

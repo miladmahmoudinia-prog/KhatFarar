@@ -1,0 +1,44 @@
+extends SceneTree
+func _initialize():
+	call_deferred("test")
+
+func test():
+	var g=load("res://main.tscn").instantiate()
+	root.add_child(g)
+	g.garage(1)
+	g.data.cash=8000
+	g.acquire(1)
+	assert(g.data.car==0 and g.data.cash==8000)
+	g.data.cash=0
+	g.shop()
+	g.home()
+	for n in 9:
+		if n>0: g.choose(1)
+		if n in [1,3,5,7]: g.upgrade(0)
+		g.start()
+		g.pause_game()
+		g.race_hud()
+		var target=-2.0
+		for i in 5400:
+			var danger=[]
+			for b in g.rivals:
+				if b.car.visible and b.s>g.s-4 and b.s-g.s<7+maxf(0,g.speed-b.v)*1.32:
+					danger.append(b.lane)
+			var safe=[-6,-2,2,6].filter(func(l): return danger.all(func(x): return abs(x-l)>2.1))
+			if not safe.is_empty() and not safe.has(target):
+				safe.sort_custom(func(a,b): return abs(a-g.lane)<abs(b-g.lane))
+				target=safe[0]
+			g.simulate(1.0/60,clampf((target-g.lane-g.turn*.93)*2,-1,1),true,false,g.speed>40)
+			if g.screen=="result": break
+		print(n+1," ",g.last_result," cash ",g.data.cash," motor ",g.data.tune[0]," t ",snapped(g.elapsed,.1))
+		if g.data.level<=n:
+			quit(1)
+			return
+	g.acquire(1)
+	var before=g.data.cash
+	g.acquire(1)
+	assert(g.data.cash==before)
+	g.delivery("kf_1200","one")
+	g.delivery("kf_1200","one")
+	assert(g.data.cash==before+1200)
+	quit()

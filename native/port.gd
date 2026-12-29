@@ -1,0 +1,130 @@
+extends Node3D
+var district=0
+var groups={}
+var sun=DirectionalLight3D.new()
+var env=Environment.new()
+var road=MeshInstance3D.new()
+var sky_mat=PanoramaSkyMaterial.new()
+
+func texture(path):
+	var im=Image.load_from_file("res://art/"+path+".jpg")
+	im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
+
+func _ready():
+	var world=WorldEnvironment.new()
+	add_child(world)
+	world.environment=env
+	env.background_mode=Environment.BG_SKY
+	env.sky=Sky.new()
+	sky_mat.panorama=texture("sky")
+	env.sky.sky_material=sky_mat
+	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy=1.15
+	env.fog_enabled=true
+	env.fog_density=.0036
+	env.fog_light_color=Color("dfbdad")
+	add_child(sun)
+	sun.rotation_degrees=Vector3(-22,-47,0)
+	sun.light_color=Color("ffdeba")
+	sun.light_energy=2.1
+	sun.shadow_enabled=true
+	sun.directional_shadow_max_distance=60
+	add_child(road)
+	var m=StandardMaterial3D.new()
+	m.albedo_texture=texture("paving")
+	m.normal_enabled=true
+	m.normal_texture=texture("normal")
+	m.normal_scale=.45
+	m.roughness=.38
+	m.metallic=.23
+	m.cull_mode=BaseMaterial3D.CULL_DISABLED
+	m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	road.material_override=m
+
+func center(s):
+	return (21+district*2)*sin(s/92.0)+11*sin(s/55.0+district)+32*sin(s/174.0+district*.6)
+
+func heading(s):
+	return -atan((center(s+1)-center(s-1))*.5)
+
+func point(s,lane=0.0,h=0.0):
+	return Vector3(center(s),h,-s)+Vector3.RIGHT.rotated(Vector3.UP,heading(s))*lane
+
+func piece(col,s,lane,h,w,y,d,lit=false):
+	if not groups.has(col): groups[col]=[[],lit]
+	var basis=Basis(Vector3.UP,heading(s)).scaled_local(Vector3(w,y,d))
+	groups[col][0].append(Transform3D(basis,point(s,lane,h)))
+
+func build(index,length):
+	district=index
+	for c in get_children():
+		if c is MultiMeshInstance3D:
+			remove_child(c)
+			c.queue_free()
+	groups.clear()
+	var night=index%3==2
+	env.background_energy_multiplier=.23 if night else 1.0
+	env.fog_light_color=Color("43516b") if night else Color("debea7")
+	sun.light_energy=.65 if night else 2.1
+	sun.light_color=Color("9cbaf5") if night else Color("ffdeb8")
+	var rng=RandomNumberGenerator.new()
+	rng.seed=341+index
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for z in range(-48,length+280,4):
+		for uv in [Vector2(0,0),Vector2(0,1),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)]:
+			st.set_uv(Vector2(uv.x*3,(z+uv.y*4)/5.5))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(point(z+uv.y*4,uv.x*18-9))
+		if z%12==0:
+			for lane in [-4,0,4]: piece("ede9d8",z,lane,.018,.14,.015,4)
+		for side in [-1,1]:
+			piece("ffb747",z,side*7.85,.02,.16,.012,4.4,true)
+			piece("67717c",z,side*8.6,.41,.42,.82,4.6)
+			if z%12==0: piece("fff4bf",z,side*8.35,.67,.06,.12,.48,true)
+			if z%32==0:
+				piece("243342",z,side*9.1,4,.18,8,.18)
+				piece("334856",z,side*7.7,8,3,.14,.22)
+				piece("ffe6ac",z,side*6.7,7.88,1.3,.12,.36,true)
+			if z%24==0:
+				var floors=rng.randi_range(3,19)
+				var lateral=side*rng.randf_range(24,43)
+				piece(["344457","273448","585967"][rng.randi_range(0,2)],z,lateral,floors*1.6,16,floors*3.2,19)
+				for floor_id in range(floors):
+					var light=rng.randf()<.26
+					piece("ffce91" if light else "7090a2",z,lateral-side*8.02,1.8+floor_id*3.2,.09,1.25,17,light)
+				for offset in [-7,-3,1,5]:
+					piece("283544",z+offset,lateral-side*8.1,floors*1.6,.36,floors*3.2,.42)
+		if z%144==0:
+			piece("495260",z,0,6.8,24,.82,6)
+			for side in [-1,1]: piece("525964",z,10*side,3,1,6,5)
+	for i in range(32):
+		piece("eeeeee" if i%2 else "111111",length,i*.5-7.75,.026,.5,.02,1.25)
+	st.generate_tangents()
+	road.mesh=st.commit()
+	for col in groups:
+		var batch=groups[col]
+		var material=StandardMaterial3D.new()
+		material.albedo_color=Color(col)
+		material.emission_enabled=batch[1]
+		material.emission=Color(col)
+		material.emission_energy_multiplier=1.25
+		var mesh=BoxMesh.new()
+		mesh.material=material
+		var chunks={}
+		for tr in batch[0]:
+			var key=floori(tr.origin.z/160)
+			if not chunks.has(key): chunks[key]=[]
+			chunks[key].append(tr)
+		for chunk in chunks.values():
+			var node=MultiMeshInstance3D.new()
+			var mm=MultiMesh.new()
+			mm.transform_format=MultiMesh.TRANSFORM_3D
+			mm.mesh=mesh
+			mm.instance_count=chunk.size()
+			for i in chunk.size(): mm.set_instance_transform(i,chunk[i])
+			node.multimesh=mm
+			node.visibility_range_end=300
+			add_child(node)

@@ -1,0 +1,407 @@
+extends Node3D
+const Car=preload("res://cars.gd")
+const Port=preload("res://port.gd")
+const MODELS=["رعد","تندر","شهاب","آذرخش","سایه"]
+const COST=[0,1250,2700,4600,7200]
+const LOCK=[0,2,4,6,8]
+const TUNE=["موتور","لاستیک","نیترو"]
+const TRACKS=["اسکله","خروجی شرق","خاموشی","پل شمال","بزرگراه","محاصره","میان‌گذر","آخرین فرصت","تاج بندر"]
+const COLORS=["c33818","1a77ac","efbc39","e9e9ee","5035a6"]
+const PACKS={"kf_1200":1200,"kf_3500":3500,"kf_8000":8000}
+const PATH="user://career.cfg"
+var data={"cash":0,"level":0,"owned":[0],"car":0,"tune":[0,0,0],"receipts":[]}
+var port=Port.new()
+var cam=Camera3D.new()
+var player=Car.new()
+var rivals=[]
+var ui=CanvasLayer.new()
+var screen="home"
+var stage=0
+var length_m=0
+var s=0.0
+var lane=0.0
+var speed=0.0
+var turn=0.0
+var tank=1.0
+var heat=0.0
+var elapsed=0.0
+var cooldown=0.0
+var touches={}
+var hud
+var notice
+var service
+var offer=0
+var busy=false
+var selected=0
+var last_result=""
+var font=SystemFont.new()
+var rng=RandomNumberGenerator.new()
+
+func _ready():
+	var config=ConfigFile.new()
+	if config.load(PATH)==OK: data.merge(config.get_value("save","career",{}),true)
+	font.font_names=PackedStringArray(["Noto Sans Arabic","Tahoma","DejaVu Sans"])
+	add_child(port)
+	add_child(cam)
+	add_child(ui)
+	cam.far=340
+	cam.fov=57
+	player.load_parts()
+	player.setup(player.library,Color(COLORS[0]))
+	add_child(player)
+	for c in ["2c89ad","edca56","a7afbd","242a36","343b45"]:
+		var car=Car.new()
+		car.setup(player.library,Color(c))
+		add_child(car)
+		rivals.append({"car":car,"s":0.0,"lane":0.0,"v":0.0})
+	stage=mini(data.level,8)
+	route()
+	home()
+	if Engine.has_singleton("KhatStore"):
+		service=Engine.get_singleton("KhatStore")
+		service.connect("delivery",delivery)
+		service.connect("feedback",feedback)
+		service.call("restore")
+
+func persist():
+	var cfg=ConfigFile.new()
+	cfg.set_value("save","career",data)
+	if cfg.save(PATH+".new")!=OK: return false
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(PATH+".new"),ProjectSettings.globalize_path(PATH))==OK
+
+func route():
+	length_m=1150+stage*185
+	port.build(stage,length_m)
+
+func label_at(value,x,y,w,h,size=26,color=Color.WHITE):
+	var l=Label.new()
+	l.text=value
+	l.position=Vector2(x,y)
+	l.size=Vector2(w,h)
+	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font",font)
+	l.add_theme_font_size_override("font_size",size)
+	l.add_theme_color_override("font_color",color)
+	l.add_theme_constant_override("outline_size",5)
+	ui.add_child(l)
+	return l
+
+func button(title,x,y,w,action,hot=false,locked=false):
+	var b=Button.new()
+	b.text=title
+	b.position=Vector2(x,y)
+	b.size=Vector2(w,62)
+	b.add_theme_font_override("font",font)
+	b.add_theme_font_size_override("font_size",23)
+	for state in ["normal","hover","pressed","disabled","focus"]:
+		var style=StyleBoxFlat.new()
+		style.bg_color=Color("f16632") if hot else Color("223348")
+		if state=="pressed": style.bg_color=Color("117e8a")
+		if state=="disabled": style.bg_color=Color("202834")
+		style.set_corner_radius_all(8)
+		b.add_theme_stylebox_override(state,style)
+	b.disabled=locked
+	b.pressed.connect(action)
+	ui.add_child(b)
+	return b
+
+func clear(next):
+	screen=next
+	touches.clear()
+	for node in ui.get_children():
+		ui.remove_child(node)
+		node.queue_free()
+	notice=null
+
+func panel(next,title):
+	clear(next)
+	var bg=ColorRect.new()
+	bg.color=Color("e908101e")
+	bg.size=Vector2(470,get_viewport().get_visible_rect().size.y)
+	ui.add_child(bg)
+	label_at(title,15,12,440,64,39)
+	label_at("%d سکه"%data.cash,20,78,430,45,27,Color("ffc452"))
+	notice=label_at("",8,572,454,60,19,Color("78ede6"))
+
+func model(id):
+	player.scale=Vector3(.94+.026*id,1.08-.04*id,.95+.027*id)
+	player.paint.albedo_color=Color(COLORS[id])
+
+func park(id):
+	model(id)
+	for bot in rivals: bot.car.hide()
+	player.position=port.point(18)
+	player.rotation.y=port.heading(18)
+	player.animate(0,0,false)
+	cam.position=player.to_global(Vector3(-4.4,1.5,5.6))
+	cam.look_at(player.to_global(Vector3(-1.65,.85,-.8)))
+	cam.fov=42
+
+func home():
+	offer=0
+	park(data.car)
+	panel("home","خط فرار")
+	label_at("%d / ۹     %s"%[stage+1,TRACKS[stage]],12,125,446,54,30)
+	label_at(goal()+"  •  %d متر"%length_m,8,183,454,48,21)
+	button("شروع مسابقه",24,251,422,start,true)
+	button("مرحله قبل",24,329,202,func(): choose(-1),false,stage==0)
+	button("مرحله بعد",242,329,204,func(): choose(1),false,stage>=mini(8,data.level))
+	button("گاراژ و ارتقا",24,407,422,func(): garage(data.car))
+	button("خرید سکه",24,485,422,shop)
+
+func goal():
+	if stage in [1,4,7]: return "کمتر از %d ثانیه"%limit()
+	if stage in [2,5]: return "از پلیس فرار کن"
+	return "اول شو"
+
+func limit(): return [0,36,0,0,44,0,0,49,0][stage]
+
+func choose(delta):
+	stage=clampi(stage+delta,0,mini(8,data.level))
+	route()
+	home()
+
+func garage(id):
+	selected=id
+	park(id)
+	panel("garage","نمایشگاه")
+	for i in 5: button(str(i+1)+(" 🔒" if data.level<LOCK[i] else ""),24+85*i,128,78,func(): garage(i),i==id)
+	label_at("%s   •   %d km/h"%[MODELS[id],maximum(id)*3.6],10,195,450,50)
+	var owned=data.owned.has(id)
+	var locked=data.level<LOCK[id]
+	var title="پس از برد مرحله %d"%LOCK[id] if locked else ("انتخاب" if owned else "خرید  •  %d سکه"%COST[id])
+	button("انتخاب شده" if data.car==id else title,24,248,422,func(): acquire(id),true,locked or data.car==id)
+	for i in 3:
+		var n=data.tune[i]
+		var desc="کامل" if n>=4 else ("برد مرحله %d"%(2*n+1) if data.level<2*n+1 else "%d سکه"%price(i))
+		button("%s  %d/4   •   %s"%[TUNE[i],n,desc],24,320+67*i,422,func(): upgrade(i),false,n>=4 or data.level<2*n+1)
+	button("بازگشت",24,524,202,home)
+	button("خرید سکه",242,524,204,shop)
+	notice.text="ارتقاها بین خودروها مشترک‌اند"
+
+func acquire(id):
+	if data.level<LOCK[id]: return
+	if not data.owned.has(id):
+		if data.cash<COST[id]:
+			notice.text="%d سکه کم داری"%(COST[id]-data.cash)
+			return
+		data.cash-=COST[id]
+		data.owned.append(id)
+	data.car=id
+	persist()
+	garage(id)
+
+func price(i): return [420,850,1450,2250][data.tune[i]]-[0,110,75][i]
+
+func upgrade(i):
+	if data.tune[i]>=4 or data.level<2*data.tune[i]+1: return
+	if data.cash<price(i):
+		notice.text="برای ارتقا %d سکه کم داری"%(price(i)-data.cash)
+		return
+	data.cash-=price(i)
+	data.tune[i]+=1
+	persist()
+	garage(selected)
+
+func shop():
+	panel("shop","فروشگاه بازار")
+	var y=138
+	for sku in PACKS:
+		button("%d سکه  •  مشاهده قیمت در بازار"%PACKS[sku],24,y,422,func(): request(sku),true,busy or not service or not service.call("canBuy"))
+		y+=82
+	button("بازیابی خرید ناتمام",24,402,422,func(): request("restore"),false,busy or not service or not service.call("canBuy"))
+	button("بازگشت",24,483,422,home)
+	if not service or not service.call("canBuy"): notice.text="پرداخت در این نسخه فعال نیست"
+
+func request(sku):
+	if busy or not service: return
+	busy=true
+	notice.text="در حال اتصال…"
+	if sku=="reward": service.call("watch")
+	elif sku=="restore": service.call("restore")
+	else: service.call("buy",sku)
+
+func feedback(msg):
+	busy=false
+	if is_instance_valid(notice): notice.text=msg
+
+func delivery(sku,token):
+	if sku=="reward":
+		if screen!="result" or offer<=0 or not busy: return
+		data.cash+=offer
+		offer=0
+		persist()
+		result()
+	elif PACKS.has(sku) and not token.is_empty():
+		if not data.receipts.has(token):
+			data.receipts.append(token)
+			data.cash+=PACKS[sku]
+		if not persist():
+			feedback("ذخیره نشد، خرید را بازیابی کن")
+			return
+		if service: service.call("consume",token)
+		if screen=="shop": shop()
+		elif screen=="home": home()
+		elif screen=="garage": garage(selected)
+		elif screen=="result": result()
+	feedback("سکه‌ها ثبت شد")
+
+func maximum(id): return 49.0+data.tune[0]*4.5+id*2.15
+
+func start():
+	model(data.car)
+	offer=0
+	s=0
+	turn=0
+	speed=0
+	heat=0
+	elapsed=-2.5
+	cooldown=0
+	lane=-2
+	tank=1
+	rng.seed=1234+stage
+	for i in rivals.size():
+		var bot=rivals[i]
+		bot.s=[0,6,6,116,227][i]
+		bot.lane=[-6,2,6,2,-2][i]
+		bot.v=0.0 if i<3 else 21.0
+		bot.car.visible=i>=3 or not (stage in [1,2,4,5,7]) or (i==0 and stage in [2,5])
+		if i==0: bot.car.paint.albedo_color=Color("102039") if stage in [2,5] else Color("2c89ad")
+	race_hud()
+	camera_update(0)
+
+func race_hud():
+	clear("run")
+	hud=label_at("",114,15,1050,68,29)
+	button("Ⅱ",14,12,85,pause_game)
+	for k in controls():
+		var r=controls()[k]
+		var b=button({"left":"◀","right":"▶","gas":"گاز","stop":"ترمز","boost":"N₂O"}[k],r.position.x,r.position.y,r.size.x,func(): pass,k=="gas")
+		b.size=r.size
+		b.modulate.a=.8
+		b.mouse_filter=Control.MOUSE_FILTER_IGNORE
+
+func controls():
+	var size=get_viewport().get_visible_rect().size
+	var y=size.y-144
+	return {"left":Rect2(24,y,138,120),"right":Rect2(176,y,138,120),"gas":Rect2(size.x-164,y-52,140,172),"stop":Rect2(size.x-316,y,136,120),"boost":Rect2(size.x-316,y-110,136,94)}
+
+func _input(e):
+	if screen!="run": return
+	if e is InputEventScreenTouch or e is InputEventScreenDrag:
+		touches.erase(e.index)
+		if e is InputEventScreenTouch and not e.pressed: return
+		var pads=controls()
+		for k in pads:
+			if pads[k].has_point(e.position): touches[e.index]=k
+
+func held(k,key): return touches.values().has(k) or Input.is_key_pressed(key)
+
+func pause_game():
+	if screen!="run": return
+	panel("paused","توقف")
+	button("ادامه",24,190,422,race_hud,true)
+	button("از اول",24,280,422,start)
+	button("خانه",24,370,422,home)
+
+func _notification(what):
+	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT: pause_game()
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
+		if screen=="run": pause_game()
+		elif screen=="home": get_tree().quit()
+		else: home()
+
+func _physics_process(dt):
+	if screen!="run": return
+	simulate(dt,float(held("right",KEY_RIGHT))-float(held("left",KEY_LEFT)),held("gas",KEY_UP),held("stop",KEY_DOWN),held("boost",KEY_SPACE))
+
+func simulate(dt,steering,gas,brake,boost):
+	elapsed+=dt
+	if elapsed<0:
+		hud.text=str(ceili(-elapsed))
+		return
+	var drift=brake and abs(steering)>.4 and speed>21
+	turn=lerpf(turn,steering,1-exp(-dt*(7+data.tune[1])))
+	var nitro=boost and gas and not brake and tank>0 and speed>16
+	tank=clampf(tank+dt*(-.34/(1+data.tune[2]*.23) if nitro else (.22 if drift else .016)),0,1)
+	var top=maximum(data.car)+(14 if nitro else 0)
+	var force=(11+data.car*.45+data.tune[0]*.7)*(1-.48*pow(speed/top,2))+(6 if nitro else 0)
+	if brake: force=-10 if drift else -26
+	elif not gas: force=-1.6-.0014*speed*speed
+	elif speed>top: force=-6
+	speed=clampf(speed+force*dt,0,maxf(top,speed))
+	var bend=(port.heading(s+2)-port.heading(s-2))*.25
+	lane+=dt*(turn*(5+speed*.09+(3 if drift else 0))+bend*speed*speed*(.38-.043*data.tune[1]))*minf(1,speed/6)
+	if abs(lane)>7.1:
+		speed=maxf(0,speed-dt*32)
+		lane=clampf(lane,-7.1,7.1)
+	s+=speed*dt
+	cooldown-=dt
+	var rank=1
+	var chase=stage in [2,5]
+	for i in rivals.size():
+		var bot=rivals[i]
+		if not bot.car.visible: continue
+		if chase and i==0:
+			bot.s=s-12+heat*9
+			bot.lane=clampf(lane+2.6,-6,6)
+		else:
+			if i<3:
+				var target=45.0+stage*2.55-i*.95+sin(elapsed*.64+i)*1.6
+				bot.v=move_toward(bot.v,target,dt*(9.6+stage*.35))
+				for traffic in rivals.slice(3):
+					if traffic.s>bot.s and traffic.s-bot.s<43 and abs(traffic.lane-bot.lane)<2:
+						bot.lane=move_toward(bot.lane,bot.lane+(-4 if bot.lane>0 else 4),dt*5)
+			bot.s+=dt*bot.v
+			if i>=3 and bot.s<s-12:
+				bot.s=s+245+rng.randf_range(0,57)
+				bot.lane=-6+rng.randi_range(0,3)*4
+			if i<3 and bot.s>s: rank+=1
+			if abs(bot.s-s)<4.1 and abs(bot.lane-lane)<2.06 and cooldown<=0:
+				speed*=.61
+				heat+=.2
+				cooldown=1.1
+				lane=clampf(bot.lane+(2.2 if lane>bot.lane else -2.2),-7,7)
+		bot.car.position=port.point(bot.s,bot.lane)
+		bot.car.rotation.y=port.heading(bot.s)
+		bot.car.animate(dt*(speed if chase and i==0 else bot.v),0,false)
+	if chase: heat=clampf(heat+dt*(38+stage-speed)*.004,0,1)
+	camera_update(dt)
+	player.animate(speed*dt,turn,brake)
+	var status="رتبه %d از ۴"%rank
+	if limit(): status="%.1f ثانیه"%(limit()-elapsed)
+	if chase: status="تعقیب %d٪"%(heat*100)
+	hud.text="%d km/h    •    %s    •    %d متر    •    نیترو %d٪"%[speed*3.6,status,maxi(0,length_m-s),tank*100]
+	if (limit() and elapsed>=limit()) or heat>=1: finish(false)
+	elif s>=length_m: finish(rank==1)
+
+func camera_update(dt):
+	player.position=port.point(s,lane)
+	player.rotation.y=port.heading(s)-turn*.115
+	var pos=port.point(s-6.7,lane*.92,2.38)
+	cam.position=cam.position.lerp(pos,1-exp(-dt*17)) if dt else pos
+	cam.look_at(port.point(s+6,lane*.82,1.0))
+	cam.fov=52+speed*.125
+
+func finish(win):
+	if screen!="run": return
+	var first=win and stage==data.level
+	var coins=230+stage*47 if win else (65 if s>=length_m*.65 else 0)
+	if first:
+		data.level+=1
+		coins+=310+stage*33
+	data.cash+=coins
+	offer=mini(250,ceili(coins*.5)) if win else (100 if coins else 0)
+	last_result=("پیروز شدی" if win else "این بار نشد")+"   •   %d سکه"%coins
+	persist()
+	result()
+
+func result():
+	panel("result","پایان مسابقه")
+	label_at(last_result,10,140,450,54)
+	button("تلاش مجدد رایگان",24,216,422,start,true)
+	if offer and service and service.call("canWatch"):
+		button("تماشای ویدیو  •  %d سکه بیشتر"%offer,24,295,422,func(): request("reward"),false,busy)
+	if stage<data.level and stage<8: button("مرحله بعد",24,373,422,func(): choose(1))
+	button("خانه",24,452,422,home)
