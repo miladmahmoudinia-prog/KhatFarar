@@ -214,35 +214,15 @@ func target_speed(): return 128+stage*5
 func checkpoint_time(): return length_m*.25/(34.0+stage*1.1)
 
 func challenges():
-	arches.hide()
-	indoor(false)
-	park(data.car)
-	side_mode=true
-	panel("events",TRACKS[stage/3])
-	var wins=data.get("challenges",[])
-	label_at("چالش‌های منطقه  •  %d از ۳۰"%wins.size(),14,130,440,48,23)
-	var district=stage/3
-	for i in 3:
-		var n=district*3+i
-		var locked=n>data.level
-		var name=SIDE_NAMES[i] if i!=2 else "دوئل با "+DRIVERS[district]
-		var desc="قفل تا برد %d"%n if locked else "%s سکه"%money(income(n)*(1 if wins.has(n) else 2))
-		button(name+"   •   "+desc,24,186+74*i,422,func(): side_start(n),false,locked)
-	button("منطقه قبل",24,418,202,func(): region(-1),false,district==0)
-	button("منطقه بعد",242,418,204,func(): region(1),false,district==9 or data.level<3*(district+1))
-	button("خانه",24,494,422,home)
-	notice.text="اولین برد هر چالش دو برابر جایزه دارد"
-
-func region(delta):
-	stage=clampi(stage/3+delta,0,9)*3
-	route()
-	challenges()
+	stage_map(true)
 
 func side_start(n):
 	if n<0 or n>29 or n>data.level: return
 	side_mode=true
 	stage=n
 	route()
+	indoor(false)
+	park(data.car)
 	panel("brief",SIDE_NAMES[n%3])
 	label_at(TRACKS[n/3]+"   •   "+str(length_m)+" متر",10,148,450,52)
 	label_at(goal(),10,228,450,52,22,Color("65effa"))
@@ -294,11 +274,17 @@ func home():
 	button("تنظیمات",292,485,154,options)
 	if data.level>=6: notice.text="برد در ۶ مسیر آخر با تغییر مسیر، جایزهٔ اضافه دارد"
 
-func stage_map():
+func stage_map(is_side=false):
 	clear("atlas")
+	arches.hide()
+	port.hide()
+	bay.hide()
+	player.hide()
+	for bot in rivals: bot.car.hide()
 	var atlas=preload("res://atlas.gd").new()
 	ui.add_child(atlas)
 	atlas.setup(self)
+	if is_side: atlas.switch(true)
 
 func pick_event(n):
 	if n>data.level: return
@@ -909,7 +895,8 @@ func result():
 		button("تماشای ویدیو  •  %d سکه بیشتر"%offer,24,295,422,func(): request("reward"),false,busy)
 	if side_mode: button("چالش‌ها",24,373,422,challenges)
 	elif stage<data.level and stage<29: button("مرحله بعد",24,373,422,func(): choose(1))
-	button("خانه",24,452,422,home)
+	button("خانه",24,452,201,home)
+	button("نقشه مراحل",239,452,207,stage_map)
 	notice.text=best_text
 	if not side_mode and data.level in LOCK and not data.owned.has(LOCK.find(data.level)):
 		notice.text="قابل خرید در نمایشگاه  •  "+MODELS[LOCK.find(data.level)]

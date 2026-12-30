@@ -16,11 +16,14 @@ func capture():
 				g.garage(9)
 				g.workshop(4,8)
 			if id==18: g.workshop(7,1)
-			if id==19: g.challenges()
+			if id==19:
+				g.data.level=9
+				g.challenges()
 			if id==20: g.shop()
 			if id==21: g.home()
 			if id==22:
 				g.data.level=14
+				g.stage=11
 				g.stage_map()
 			if id==23:
 				g.garage(9)

@@ -25,5 +25,8 @@ Before production, test install, resume, payments, interrupted consumption, refu
 ## Alpha 5
 - 30 career stages plus 30 side challenges across the same ten districts. Each district offers three speed readings, a timed checkpoint run and a one-on-one duel. Each side event unlocks alongside the matching campaign stage and pays double on first completion.
 - The workshop adds paint swatches, clearcoat and finish choices, caliper colors, gearing, braking and suspension. Preview changes before installation. Previously purchased parts can be reinstalled for free.
-- The simulation tests in test.gd exercise both playlists headlessly, simulated delivery and installation. The Android workflow renders 15 Godot previews on a desktop software renderer. These captures do not indicate phone frame rates.
+- The simulation tests in test.gd exercise both playlists headlessly, simulated delivery and installation. The Android workflow renders 18 Godot previews on a desktop software renderer. These captures do not indicate phone frame rates.
 - The locally saved daily video cooldown and receipts are for prototyping. The default debug artifact cannot charge users or display live ads.
+
+## Alpha 7
+The city atlas groups all 60 events into 10 districts. The highlighted lines are illustrative routes. The in-race radar follows the simulated road. Alpha 6 introduced the pedal controls, tachometer, new workshop photography and road shading.
