@@ -8,6 +8,18 @@ func test():
 	for q in 3:
 		g.cycle_quality()
 	assert(g.data.quality==1)
+	g.stage_map()
+	g.pick_event(1)
+	assert(g.screen=="atlas" and g.stage==0)
+	g.pick_event(0)
+	assert(g.screen=="home")
+	g.start()
+	g.elapsed=2
+	g.simulate(.016,0.0,false,false,true)
+	assert(not g.boosting)
+	g.speed=38
+	g.simulate(.016,0.0,false,false,true)
+	assert(g.boosting and g.speed>38)
 	g.start()
 	g.elapsed=2
 	g.speed=38

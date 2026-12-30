@@ -33,6 +33,8 @@ var s=0.0
 var lane=0.0
 var speed=0.0
 var turn=0.0
+var boosting=false
+var rear_light=OmniLight3D.new()
 var tank=1.0
 var heat=0.0
 var elapsed=0.0
@@ -69,6 +71,10 @@ func _ready():
 	
 	player.setup(0,Color(COLORS[0]))
 	add_child(player)
+	port.add_child(rear_light)
+	rear_light.omni_range=3.25
+	rear_light.omni_attenuation=1.35
+	rear_light.visible=false
 	for c in ["2c89ad","edca56","a7afbd","242a36","343b45"]:
 		var car=Car.new()
 		car.npc=true
@@ -121,7 +127,13 @@ func button(title,x,y,w,action,hot=false,locked=false):
 		if state=="pressed": style.bg_color=Color("117e8a")
 		if state=="disabled": style.bg_color=Color("202834")
 		if state=="disabled": b.add_theme_color_override("font_disabled_color",Color("b1bfd0"))
-		style.set_corner_radius_all(8)
+		style.set_corner_radius_all(4)
+		style.corner_radius_top_left=15
+		style.corner_radius_bottom_right=15
+		style.border_width_bottom=2
+		style.border_color=Color("f7ad5d") if hot else Color("506071")
+		if state=="hover": style.bg_color=Color("fd8036") if hot else Color("375064")
+		if state=="normal": style.shadow_size=3
 		b.add_theme_stylebox_override(state,style)
 	b.disabled=locked
 	b.pressed.connect(action)
@@ -130,6 +142,7 @@ func button(title,x,y,w,action,hot=false,locked=false):
 
 func clear(next):
 	screen=next
+	if next!="run": rear_light.hide()
 	touches.clear()
 	for node in ui.get_children():
 		ui.remove_child(node)
@@ -138,10 +151,23 @@ func clear(next):
 
 func panel(next,title):
 	clear(next)
-	var bg=ColorRect.new()
-	bg.color=Color("08101ee9")
-	bg.size=Vector2(470,get_viewport().get_visible_rect().size.y)
+	var bg=TextureRect.new()
+	var gradient=GradientTexture2D.new()
+	gradient.gradient=Gradient.new()
+	gradient.gradient.offsets=PackedFloat32Array([0,.73,1])
+	gradient.gradient.colors=PackedColorArray([Color("080f18ff"),Color("08111bf8"),Color("080f1800")])
+	bg.texture=gradient
+	bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	bg.size=Vector2(586,get_viewport().get_visible_rect().size.y)
 	ui.add_child(bg)
+	for j in 3:
+		var stripe=ColorRect.new()
+		stripe.position=Vector2(31+j*16,31)
+		stripe.rotation=.32
+		stripe.size=Vector2(10,32)
+		stripe.color=Color("ff743b") if j==0 else Color("ffffff") if j==1 else Color("4decff")
+		stripe.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		ui.add_child(stripe)
 	label_at(title,15,12,440,64,39)
 	label_at("%s سکه"%money(data.cash),20,78,430,45,27,Color("ffc452"))
 	notice=label_at("",8,572,454,60,19,Color("78ede6"))
@@ -260,13 +286,25 @@ func home():
 	label_at("%d / 30    %s"%[stage+1,TRACKS[stage/3]],12,125,446,54,30)
 	label_at(goal()+"  •  %d متر"%length_m,8,183,454,48,21)
 	button("شروع مسابقه",24,251,422,start,true)
-	button("مرحله قبل",24,329,202,func(): choose(-1),false,stage==0)
+	button("نقشه مراحل",24,329,202,stage_map)
 	button("مرحله بعد",242,329,204,func(): choose(1),false,stage>=mini(29,data.level))
 	button("گاراژ و ارتقا",24,407,202,func(): garage(data.car))
 	button("چالش‌ها",242,407,204,challenges)
 	button("خرید سکه",24,485,259,shop)
 	button("تنظیمات",292,485,154,options)
 	if data.level>=6: notice.text="برد در ۶ مسیر آخر با تغییر مسیر، جایزهٔ اضافه دارد"
+
+func stage_map():
+	clear("atlas")
+	var atlas=preload("res://atlas.gd").new()
+	ui.add_child(atlas)
+	atlas.setup(self)
+
+func pick_event(n):
+	if n>data.level: return
+	stage=n
+	route()
+	home()
 
 func apply_options():
 	var quality=data.get("quality",1)
@@ -335,22 +373,37 @@ func garage(id):
 
 func performance_menu():
 	panel("performance","ارتقای مشترک")
+	load_catalogue()
 	for i in 3:
 		var n=data.tune[i]
 		var desc="کامل" if n>=4 else ("برد مرحله %d"%(6*n+1) if data.level<6*n+1 else "%s سکه"%money(price(i)))
-		button("%s  %d/4   •   %s"%[TUNE[i],n,desc],24,163+86*i,422,func(): upgrade(i),false,n>=4 or data.level<6*n+1)
+		thumbnail([3,1,7][i],Vector2(24,163+86*i),62)
+		button("%s  %d/4   •   %s"%[TUNE[i],n,desc],94,163+86*i,352,func(): upgrade(i),false,n>=4 or data.level<6*n+1)
 	button("بازگشت",24,466,422,func(): garage(selected))
 	notice.text="این ارتقا برای همهٔ خودروهاست"
 
 var catalogue=[]
 func load_catalogue():
 	if not catalogue.is_empty(): return
-	var sheet=Image.load_from_file("res://media/parts.jpg")
+	for file in ["parts","tech"]: read_sheet(file)
+
+func read_sheet(file):
+	var sheet=Image.load_from_file("res://media/"+file+".jpg")
 	var half=sheet.get_width()/2
 	for i in 4:
 		var photo=sheet.get_region(Rect2i(i%2*half+3,i/2*half+3,half-6,half-6))
 		photo.generate_mipmaps()
 		catalogue.append(ImageTexture.create_from_image(photo))
+
+func thumbnail(index,pos,dim):
+	var photo=TextureRect.new()
+	photo.texture=catalogue[index]
+	photo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	photo.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	photo.size=Vector2.ONE*dim
+	photo.position=pos
+	photo.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ui.add_child(photo)
 
 func category_tab(i,active):
 	var tab=button("",14+i*89,130,85,func(): workshop(i),i==active)
@@ -412,6 +465,13 @@ func workshop(k,variant=-1,original=false):
 		for i in range(first,first+3):
 			button(PARTS[i],18+146*(i-first),127,139,func(): workshop(i),i==k)
 		if k in [4,6]: swatches(k)
+		elif k>=7:
+			load_catalogue()
+			for i in 3:
+				thumbnail(4+i,Vector2(57+146*i,196),61)
+				var hit=button("",18+146*i,192,139,func(): workshop(i+7))
+				hit.flat=true
+				hit.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
 		else: label_at(MODELS[selected],20,202,430,54,23,Color("98c5d8"))
 	if not fitted:
 		button("نمایش تغییر" if original else "مقایسه با قبلی",get_viewport().get_visible_rect().size.x-245,24,219,func(): workshop(k,choice,not original))
@@ -616,6 +676,7 @@ func start():
 	damage=false
 	lane=-2
 	tank=1
+	boosting=false
 	rng.seed=1234+stage
 	for i in rivals.size():
 		var bot=rivals[i]
@@ -639,12 +700,6 @@ func race_hud():
 	hud.setup(self)
 	hud.refresh(goal())
 	button("Ⅱ",14,12,85,pause_game)
-	for k in controls():
-		var r=controls()[k]
-		var b=button({"left":"◀","right":"▶","gas":"گاز","stop":"ترمز","boost":"N₂O"}[k],r.position.x,r.position.y,r.size.x,func(): pass,k=="gas")
-		b.size=r.size
-		b.modulate.a=.8
-		b.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
 func controls():
 	var size=get_viewport().get_visible_rect().size
@@ -695,7 +750,9 @@ func simulate(dt,steering,gas,brake,boost):
 		return
 	var drift=brake and abs(steering)>.4 and speed>21
 	turn=lerpf(turn,steering,1-exp(-dt*(7+data.tune[1])*(1+driving_kit[2]*.10)))
-	var nitro=boost and gas and not brake and tank>0 and speed>16
+	var nitro=boost and not brake and tank>0 and speed>16
+	boosting=nitro
+	gas=gas or nitro
 	tank=clampf(tank+dt*(-.34/(1+data.tune[2]*.23) if nitro else (.22 if drift else .016)),0,1)
 	var top=maximum(data.car)+(14 if nitro else 0)
 	var force=(ACCEL[data.car]+data.tune[0]*.42)*(1+.06*driving_kit[3])*(1-.48*pow(speed/top,2))+(6 if nitro else 0)
@@ -754,6 +811,11 @@ func simulate(dt,steering,gas,brake,boost):
 	if chase: heat=clampf(heat+dt*(29+stage*1.13-speed)*.0028,0,1)
 	camera_update(dt)
 	player.animate(speed*dt,turn,brake)
+	rear_light.visible=(boosting or brake) and data.get("quality",1)>0
+	if rear_light.visible:
+		rear_light.position=port.point(s-player.rear_z-1.42,lane,.46)
+		rear_light.light_color=Color("2d99ff") if boosting else Color("ff1c0c")
+		rear_light.light_energy=(4.5+.65*sin(49*elapsed)) if boosting else 2.9
 	var status="رتبه %d از ۴"%rank
 	if limit(): status="%.1f ثانیه"%(limit()-elapsed)
 	if chase: status="تعقیب %d٪"%(heat*100)
@@ -784,7 +846,8 @@ func camera_update(dt):
 	var pos=port.point(s-(7.6 if wide else 5.85),lane*.96,2.85 if wide else 2.05) + Vector3.UP*minf(1,speed/50)*.012*sin(47*elapsed)
 	cam.position=cam.position.lerp(pos,1-exp(-dt*17)) if dt else pos
 	cam.look_at(port.point(s+7,lane*.82,.79))
-	cam.fov=51+speed*.108
+	var target_fov=51+speed*.108+(6 if boosting else 0)
+	cam.fov=lerpf(cam.fov,target_fov,1-exp(-dt*8)) if dt else target_fov
 
 func finish(win):
 	if screen!="run": return

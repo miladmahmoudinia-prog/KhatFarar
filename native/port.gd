@@ -66,15 +66,29 @@ void fragment() {
 	headlamp.spot_range=54
 	headlamp.spot_angle=32
 	headlamp.spot_attenuation=1.1
-	var m=StandardMaterial3D.new()
-	m.albedo_texture=texture("paving")
-	m.normal_enabled=true
-	m.normal_texture=texture("normal")
-	m.normal_scale=.45
-	m.roughness=.38
-	m.metallic=.23
-	m.cull_mode=BaseMaterial3D.CULL_DISABLED
-	m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var m=ShaderMaterial.new()
+	m.shader=Shader.new()
+	m.shader.code="""
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D tar : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D grain : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float wet;
+void fragment() {
+	vec3 base=texture(tar,UV).rgb;
+	vec3 detail=texture(tar,UV*vec2(.31,.17)+.46).rgb;
+	float puddle=smoothstep(.04,.31,detail.r)*wet;
+	float lane=abs(fract((UV.x*6.0-1.0)*.25)-.5);
+	float rut=1.0-smoothstep(.025,.115,abs(lane-.21));
+	ALBEDO=base*(.89+.65*detail.r)*(1.0-.17*rut-.18*puddle);
+	ROUGHNESS=mix(.72-.10*rut,.13,clamp(wet*.37+puddle*.63,0.,1.));
+	METALLIC=.055+.19*puddle;
+	NORMAL_MAP=texture(grain,UV).rgb;
+	NORMAL_MAP_DEPTH=.52-.32*puddle;
+}
+"""
+	m.set_shader_parameter("tar",texture("paving"))
+	m.set_shader_parameter("grain",texture("normal"))
 	road.material_override=m
 
 func center(s):
@@ -124,8 +138,7 @@ func build(index,length):
 	groups.clear()
 	var night=index%3==2
 	headlamp.visible=night
-	road.material_override.roughness=.235 if night else .62
-	road.material_override.metallic=.32 if night else .075
+	road.material_override.set_shader_parameter("wet",1.0 if night else .08)
 	for sign_node in signs.get_children(): sign_node.queue_free()
 	env.background_energy_multiplier=.18 if night else .76
 	env.fog_density=.002 if night else .00145

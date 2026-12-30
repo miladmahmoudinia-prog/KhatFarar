@@ -4,7 +4,7 @@ func _initialize(): call_deferred("capture")
 func capture():
 	var g=load("res://main.tscn").instantiate()
 	root.add_child(g)
-	for id in [0,3,7,9,10,11,12,13,14,15,16,17,18,19,20]:
+	for id in [0,3,7,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]:
 		if id<10:
 			g.garage(id)
 			g.drag_delay=10.0
@@ -18,6 +18,13 @@ func capture():
 			if id==18: g.workshop(7,1)
 			if id==19: g.challenges()
 			if id==20: g.shop()
+			if id==21: g.home()
+			if id==22:
+				g.data.level=14
+				g.stage_map()
+			if id==23:
+				g.garage(9)
+				g.performance_menu()
 		else:
 			g.stage=[0,2,4,6,8][id-12]
 			g.route()
@@ -27,7 +34,7 @@ func capture():
 			g.elapsed=5
 			g.speed=50
 			g.set_physics_process(false)
-			g.simulate(.016,0.0,true,false,false)
+			g.simulate(.016,0.0,true,false,id==13)
 			g.camera_update(0)
 		for j in 4: await RenderingServer.frame_post_draw
 		var img=root.get_texture().get_image()
