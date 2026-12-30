@@ -42,7 +42,7 @@ func setup(game):
 		map_texture=ImageTexture.create_from_image(im)
 	window=Rect2(366,54,size.x-366,size.y-112)
 	game.button("بازگشت",19,15,134,game.home)
-	game.label_at("خط فرار",167,14,177,64,32)
+	game.label_at("گریز",167,14,177,64,32)
 	title=game.label_at("",15,84,334,57,30,AQUA)
 	strip.append(game.button("مسابقه",18,152,158,func(): switch(false)))
 	strip.append(game.button("چالش",190,152,158,func(): switch(true)))

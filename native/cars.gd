@@ -164,12 +164,21 @@ func animate(distance,turn,braking):
 	brake_lamp.emission_energy_multiplier=3.0 if braking else .66
 
 var sirens=[]
+var beacon
 func police(on,time):
 	if on and sirens.is_empty():
+		beacon=OmniLight3D.new()
+		add_child(beacon)
+		beacon.position=Vector3(0,roof+.35,0)
+		beacon.omni_range=5.5
+		beacon.light_energy=3.0
 		for side in [-1,1]:
 			var m=mat("ff1323" if side<0 else "127dff",.2,.22,true)
 			var lamp=box(chassis,m,Vector3(side*.22,roof+.08,0),Vector3(.42,.12,.19))
 			sirens.append(lamp)
+	if is_instance_valid(beacon) and beacon.is_inside_tree():
+		beacon.visible=on
+		beacon.light_color=Color("147bff") if (int(time*9)&1) else Color("ff1630")
 	for i in sirens.size():
 		sirens[i].visible=on
 		sirens[i].material_override.emission_energy_multiplier=5 if (int(time*9)&1)==i else .05

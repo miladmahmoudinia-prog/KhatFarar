@@ -68,7 +68,7 @@ func _ready():
 			slab(chrome,Vector3(0,.14+j*.24,-9.27),Vector3(5.15,.22,.08),frame)
 		slab(gold,Vector3(0,4.32,-9.23),Vector3(5.3,.064,.08),frame)
 		var sign_label=Label3D.new()
-		sign_label.text=["KHAT FARAR   /   01","PERFORMANCE","KF   /   MOTORSPORT","SERVICE   /   02"][i]
+		sign_label.text=["GORIZ   /   01","PERFORMANCE","GZ   /   MOTORSPORT","SERVICE   /   02"][i]
 		sign_label.position=Vector3(0,5,-9.1)
 		sign_label.font_size=84
 		sign_label.pixel_size=.006

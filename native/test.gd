@@ -5,6 +5,7 @@ func _initialize():
 func test():
 	var g=load("res://main.tscn").instantiate()
 	root.add_child(g)
+	g.set_physics_process(false)
 	for q in 3:
 		g.cycle_quality()
 	assert(g.data.quality==1)
@@ -65,29 +66,34 @@ func test():
 	g.shop()
 	g.home()
 	for n in 30:
+		g.home()
 		if n>0: g.choose(1)
 		if n in [1,7,13,19]: g.upgrade(0)
 		for id in range(9,0,-1):
-			if g.data.level>=g.LOCK[id] and g.data.cash>=g.COST[id] and g.data.car<id:
+			if g.unlocked(id) and g.data.cash>=g.COST[id] and g.data.car<id:
 				g.acquire(id)
 				break
-		g.start()
-		g.pause_game()
-		g.race_hud()
-		drive(g)
-		print(n+1," ",g.last_result," cash ",g.data.cash," motor ",g.data.tune[0]," t ",snapped(g.elapsed,.1))
-		if g.data.level<=n:
-			quit(1)
-			return
+		if n>=24:
+			g.garage(g.data.car)
+			for part in [3,7,9]:
+				g.workshop(part,2)
+				g.install_part()
+		for side in [false,true]:
+			if side: g.side_start(n)
+			var won=false
+			for nitro_speed in [28,40,18,53]:
+				g.start()
+				g.pause_game()
+				g.race_hud()
+				drive(g,nitro_speed)
+				won=g.data.get("challenges",[]).has(n) if side else g.data.level>n
+				print("Side " if side else "Race ",n+1," ",g.last_result," car ",g.data.car," cash ",g.data.cash," t ",snapped(g.elapsed,.1)," heat ",snapped(g.heat,.01)," rank ",g.race_rank)
+				if won: break
+			if not won:
+				quit(1)
+				return
+			await process_frame
 	assert(g.data.times.size()==30)
-	for n in 30:
-		g.side_start(n)
-		g.start()
-		drive(g)
-		print("Challenge ",n+1," ",g.last_result)
-		if not g.data.get("challenges",[]).has(n):
-			quit(1)
-			return
 	assert(g.data.level==30 and g.data.challenges.size()==30)
 	g.home()
 	g.acquire(1)
@@ -135,16 +141,16 @@ func test():
 	g.home()
 	quit()
 
-func drive(g):
+func drive(g,nitro_speed):
 	var target=-2.0
 	for i in 5400:
 		var danger=[]
 		for b in g.rivals:
-			if b.car.visible and b.s>g.s-4 and b.s-g.s<7+maxf(0,g.speed-b.v)*1.32:
+			if b.car.visible and not (g.is_chase() and b==g.rivals[0]) and b.s>g.s-4 and b.s-g.s<7+maxf(0,g.speed-b.v)*1.32:
 				danger.append(b.lane)
 		var safe=[-6,-2,2,6].filter(func(l): return danger.all(func(x): return abs(x-l)>2.1))
 		if not safe.is_empty() and not safe.has(target):
 			safe.sort_custom(func(a,b): return abs(a-g.lane)<abs(b-g.lane))
 			target=safe[0]
-		g.simulate(1.0/60,clampf((target-g.lane-g.turn*.93)*2,-1,1),true,false,g.speed>40)
+		g.simulate(1.0/60,clampf((target-g.lane-g.turn*.48)*2,-1,1),true,false,g.speed>nitro_speed)
 		if g.screen=="result": break

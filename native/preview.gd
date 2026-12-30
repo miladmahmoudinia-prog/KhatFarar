@@ -36,6 +36,9 @@ func capture():
 			g.s=[91,376,185,69,82][id-12]
 			g.elapsed=5
 			g.speed=50
+			for bot in g.rivals:
+				bot.s+=g.s
+				if bot.v==0: bot.v=49
 			g.set_physics_process(false)
 			g.simulate(.016,0.0,true,false,id==13)
 			g.camera_update(0)

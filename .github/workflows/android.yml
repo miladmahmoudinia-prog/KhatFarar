@@ -24,7 +24,7 @@ jobs:
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
           unzip -Z1 "$APK" > paths.txt
-          for asset in project.godot main.tscn main.gd atlas.gd media/coast.jpg media/tech.jpg dash.gd cars.gd port.gd bay.gd media/parts.jpg media/facade.jpg art/sky.jpg art/paving.jpg art/normal.jpg; do
+          for asset in project.godot main.tscn main.gd atlas.gd media/motor.ogg media/hit.ogg media/wind.ogg media/skid.ogg media/coast.jpg media/tech.jpg dash.gd cars.gd port.gd bay.gd media/parts.jpg media/facade.jpg art/sky.jpg art/paving.jpg art/normal.jpg; do
             grep -Fx "assets/$asset" paths.txt
           done
           for id in {0..9}; do grep -Fx "assets/art/car$id.bin" paths.txt; done
@@ -32,7 +32,7 @@ jobs:
           if grep -E '^assets/.*\.(js|html)$' paths.txt; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
-          name: KhatFarar-debug
+          name: Goriz-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
   preview:
@@ -50,7 +50,8 @@ jobs:
           curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.5.1-stable/Godot_v4.5.1-stable_linux.x86_64.zip -o godot.zip
           unzip -q godot.zip
           chmod +x Godot_v4.5.1-stable_linux.x86_64
-          XDG_DATA_HOME="$RUNNER_TEMP/simulation" timeout 230 ./Godot_v4.5.1-stable_linux.x86_64 --headless --path native -s test.gd 2>simulation.err || { cat simulation.err; exit 1; }
+          XDG_DATA_HOME="$RUNNER_TEMP/handling" timeout 35 ./Godot_v4.5.1-stable_linux.x86_64 --headless --path native -s handling_test.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/simulation" timeout 320 ./Godot_v4.5.1-stable_linux.x86_64 --headless --path native -s test.gd 2>simulation.err || { cat simulation.err; exit 1; }
           if grep -E "SCRIPT ERROR|ERROR:" simulation.err; then exit 1; fi
           export XDG_DATA_HOME="$RUNNER_TEMP/preview"
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a ./Godot_v4.5.1-stable_linux.x86_64 --audio-driver Dummy --path native -s preview.gd

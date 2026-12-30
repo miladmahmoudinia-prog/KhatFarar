@@ -1,6 +1,6 @@
 config_version=5
 [application]
-config/name="خط فرار"
+config/name="گریز"
 run/main_scene="res://main.tscn"
 config/quit_on_go_back=false
 [display]

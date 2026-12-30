@@ -141,7 +141,12 @@ func draw_route():
 		if not car.car.visible: continue
 		var point=(car.car.position-start).rotated(Vector3.UP,-heading)
 		var pin=origin+Vector2(point.x,point.z)*.73
-		if Rect2(19,91,168,154).has_point(pin):
+		if race.is_chase() and car==race.rivals[0]:
+			pin=pin.clamp(Vector2(28,98),Vector2(178,238))
+			if pin.distance_to(origin)<17: pin.y=origin.y+17
+			draw_circle(pin,8,Color("ff263e") if int(race.elapsed*6)%2 else Color("337eff"))
+			draw_circle(pin,4,Color.WHITE)
+		elif Rect2(19,91,168,154).has_point(pin):
 			draw_circle(pin,4,Color("ff6636"))
 	var here=origin+Vector2.RIGHT*race.lane*.73
 	draw_colored_polygon(PackedVector2Array([here+Vector2(0,-10),here+Vector2(-8,8),here+Vector2(0,5),here+Vector2(8,8)]),Color("00deff"))

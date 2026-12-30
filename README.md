@@ -1,4 +1,4 @@
-# خط فرار — نمونهٔ بومی اندروید
+# گریز — نمونهٔ بومی اندروید
 
 این شاخه یک نمونهٔ قابل توسعه در Godot است. نسخهٔ پیشین روی main باقی مانده است. Gradle فقط محتوای native را در بازی می‌گذارد. prepare.py تصاویر آسمان و جاده را از فایل‌های هنری قدیمی استخراج می‌کند. هیچ جاوااسکریپتی در زمان بازی اجرا نمی‌شود. اطلاعات کاربر نسخهٔ پیشین منتقل نمی‌شود.
 
@@ -16,7 +16,7 @@ Android build: JDK 17, Android SDK 36, Gradle 8.11.1 and Python 3 on PATH. Run `
 
 ## Economy and integrations
 
-First clear pays twice the repeat payout. Car unlock thresholds depend exclusively on career progress. Engine, base handling and nitro upgrades are shared. Workshop parts, paint and chassis settings are saved per vehicle. Retries are free. The first unlocked purchase costs 12,500 coins. The final car costs 1,650,000. Prices need playtesting.
+First clear pays twice the repeat payout. New purchases require career wins and, from the third car, unique side challenge victories. Engine, base handling and nitro upgrades are shared. Workshop parts, paint and chassis settings are saved per vehicle. Retries are free. The first unlocked purchase costs 24,000 coins. The final car costs 3,800,000. Prices need playtesting.
 
 Optional credentials come from user-level Gradle properties or environment variables. Do not commit credentials. The unconfigured build has no active checkout or ads. For the existing application ID ir.neonshift.race configure BAZAAR_RSA (public key) and consumable products kf_15000, kf_60000, kf_180000. Final prices are set in Bazaar. TAPSELL_KEY and TAPSELL_ZONE enable optional result-screen and daily shop rewarded videos. Configure only app-specific credentials. No keys are passed in the default CI job.
 
@@ -30,3 +30,6 @@ Before production, test install, resume, payments, interrupted consumption, refu
 
 ## Alpha 7
 The city atlas groups all 60 events into 10 districts. The highlighted lines are illustrative routes. The in-race radar follows the simulated road. Alpha 6 introduced the pedal controls, tachometer, new workshop photography and road shading.
+
+## Goriz alpha 8
+The app label and artwork now use گریز. The application ID is unchanged. Earlier purchases bypass new challenge thresholds. Pursuers have independent velocity, steering delay and separation. This is a road-relative arcade model with impulses, not a rigid-body simulator. Generated engine, impact, road and tyre effects are mixed at runtime. Run handling_test.gd in an isolated test profile before test.gd. The latter plays the two modes together, buys tuning with earned coins and retries using alternate boost timings.

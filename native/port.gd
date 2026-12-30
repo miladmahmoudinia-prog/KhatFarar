@@ -85,6 +85,11 @@ void fragment() {
 	METALLIC=.055+.19*puddle;
 	NORMAL_MAP=texture(grain,UV).rgb;
 	NORMAL_MAP_DEPTH=.52-.32*puddle;
+	// Lamp pools follow the 32 m spacing of the overhead fixtures.
+	float across=(abs(UV.x*6.0-9.0)-6.7)/3.3;
+	float along=(mod(UV.y*5.5+16.0,32.0)-16.0)/7.0;
+	float glow=max(0.0,1.0-across*across-along*along);
+	EMISSION=vec3(1.,.75,.48)*glow*glow*wet*(.043+.21*base.r);
 }
 """
 	m.set_shader_parameter("tar",texture("paving"))

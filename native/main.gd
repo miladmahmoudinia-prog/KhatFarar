@@ -11,7 +11,16 @@ var part_id=0
 var choice=0
 var drag_delay=0.0
 var driving_kit=[0,0,0,0,0]
-const COST=[0,12500,32000,67000,124000,219000,360000,610000,980000,1650000]
+const COST=[0,24000,61000,135000,265000,470000,790000,1350000,2250000,3800000]
+const MEDALS=[0,0,2,4,6,9,12,16,21,26]
+var lateral=0.0
+var kick=0.0
+var shake=0.0
+var impact_audio=AudioStreamPlayer.new()
+var tyre_audio=AudioStreamPlayer.new()
+var road_audio=AudioStreamPlayer.new()
+var race_rank=1
+var attempt=0
 const LOCK=[0,3,6,9,12,15,18,21,24,27]
 const TOP=[168,188,211,235,257,280,308,335,369,407]
 const ACCEL=[5.7,6.6,7.3,8.1,9.2,10.6,11.8,12.7,13.8,14.4]
@@ -262,7 +271,7 @@ func home():
 	indoor(false)
 	offer=0
 	park(data.car)
-	panel("home","خط فرار")
+	panel("home","گریز")
 	label_at("%d / 30    %s"%[stage+1,TRACKS[stage/3]],12,125,446,54,30)
 	label_at(goal()+"  •  %d متر"%length_m,8,183,454,48,21)
 	button("شروع مسابقه",24,251,422,start,true)
@@ -315,7 +324,7 @@ func toggle_setting(key,default_value):
 func options():
 	panel("options","تنظیمات")
 	button("گرافیک  •  "+["سبک","متعادل","بالا"][data.get("quality",1)],24,143,422,cycle_quality)
-	button("صدای موتور  •  "+("روشن" if data.get("sound",true) else "خاموش"),24,220,422,func(): toggle_setting("sound",true))
+	button("صدای بازی  •  "+("روشن" if data.get("sound",true) else "خاموش"),24,220,422,func(): toggle_setting("sound",true))
 	button("دوربین  •  "+("دور" if data.get("wide",false) else "نزدیک"),24,297,422,func(): toggle_setting("wide",false))
 	button("سازندگان",24,374,422,credits)
 	button("بازگشت",24,451,422,home)
@@ -335,6 +344,9 @@ func choose(delta):
 	route()
 	home()
 
+func unlocked(id):
+	return data.owned.has(id) or (data.level>=LOCK[id] and data.get("challenges",[]).size()>=MEDALS[id])
+
 func garage(id):
 	selected=id
 	orbit=-2.41
@@ -346,8 +358,8 @@ func garage(id):
 	button("›",384,128,62,func(): garage(id+1),false,id==9)
 	label_at("%s   •   %d km/h"%[CLASSES[id],maximum(id)*3.6],10,195,450,50)
 	var owned=data.owned.has(id)
-	var locked=data.level<LOCK[id]
-	var title="قفل تا برد %d  •  %s"%[LOCK[id],money(COST[id])] if locked else ("انتخاب" if owned else "خرید  •  %s سکه"%money(COST[id]))
+	var locked=not unlocked(id)
+	var title="قفل   •   %s سکه"%money(COST[id]) if locked else ("انتخاب" if owned else "خرید  •  %s سکه"%money(COST[id]))
 	button("انتخاب شده" if data.car==id else title,24,248,422,func(): confirm_car(id),true,locked or data.car==id)
 	button("کارگاه قطعات",24,325,201,func(): workshop(0),false,not owned)
 	button("رنگ و بدنه",238,325,208,func(): workshop(4),false,not owned)
@@ -355,7 +367,7 @@ func garage(id):
 	button("تنظیم فنی",238,399,208,func(): workshop(7),false,not owned)
 	button("بازگشت",24,487,202,home)
 	button("خرید سکه",242,487,204,shop)
-	notice.text="برای چرخاندن خودرو روی آن بکش"
+	notice.text="نیاز به %d برد اصلی و %d چالش"%[LOCK[id],MEDALS[id]] if locked else "برای چرخاندن خودرو روی آن بکش"
 
 func performance_menu():
 	panel("performance","ارتقای مشترک")
@@ -506,7 +518,7 @@ func confirm_car(id):
 
 func acquire(id):
 	var before=data.duplicate(true)
-	if data.level<LOCK[id]: return
+	if not unlocked(id): return
 	if not data.owned.has(id):
 		if data.cash<COST[id]:
 			notice.text="%s سکه کم داری"%money(COST[id]-data.cash)
@@ -644,6 +656,11 @@ func is_chase(): return not side_mode and stage%3==2
 func start():
 	reward_taken=false
 	gate=0
+	kick=0
+	lateral=0
+	shake=0
+	race_rank=1
+	attempt+=1
 	recorded=0
 	deadline=checkpoint_time()+5.0
 	mark_gates()
@@ -670,7 +687,22 @@ func start():
 		bot.s=[0,6,6,116,227][i]
 		bot.lane=[-6,2,6,2,-2][i]
 		bot.v=0.0 if i<3 else 21.0
-		if i==0 and is_chase(): bot.s=-6.1
+		bot.goal=bot.lane
+		bot.trigger=.18+fmod(.18*i+.073*attempt+.11*stage,.41)
+		bot.vx=0.0
+		bot.impact=0.0
+		bot.think=.19+i*.04
+		bot.cruise=48.0+stage*1.90-i*.84+(1.6 if side_mode else 0)
+		bot.power=5.65+stage*.32-i*.1
+		if i>=3:
+			bot.cruise=21.0+i-3
+			bot.power=2.0
+		if i==0 and is_chase():
+			bot.s=-6.2
+			bot.lane=1.0
+			bot.goal=1.0
+			bot.cruise=55.0+stage*1.95
+			bot.power=7.6+stage*.35
 		bot.car.position=port.point(bot.s,bot.lane)
 		bot.car.rotation.y=port.heading(bot.s)
 		bot.car.visible=i>=3 or (not side_mode and stage%3==0) or (i==0 and stage%3==2)
@@ -690,7 +722,7 @@ func race_hud():
 func controls():
 	var size=get_viewport().get_visible_rect().size
 	var y=size.y-144
-	return {"left":Rect2(24,y,138,120),"right":Rect2(176,y,138,120),"gas":Rect2(size.x-164,y-52,140,172),"stop":Rect2(size.x-316,y,136,120),"boost":Rect2(size.x-316,y-110,136,94)}
+	return {"left":Rect2(4,y-15,165,155),"right":Rect2(169,y-15,165,155),"gas":Rect2(size.x-164,y-52,140,172),"stop":Rect2(size.x-316,y,136,120),"boost":Rect2(size.x-316,y-110,136,94)}
 
 func _input(e):
 	if (screen in ["garage","performance","confirm"] or (screen=="parts" and part_id>=4 and part_id!=6)) and (e is InputEventScreenDrag or (e is InputEventMouseMotion and e.button_mask&1)) and e.position.x>470:
@@ -704,7 +736,13 @@ func _input(e):
 		for k in pads:
 			if pads[k].has_point(e.position): touches[e.index]=k
 
-func held(k,key): return touches.values().has(k) or Input.is_key_pressed(key)
+func held(k,key):
+	if k=="left" or k=="right":
+		# Last pressed direction wins until released, including overlapping fingers.
+		var values=touches.values()
+		for j in range(values.size()-1,-1,-1):
+			if values[j] in ["left","right"]: return values[j]==k
+	return touches.values().has(k) or Input.is_key_pressed(key)
 
 func pause_game():
 	if screen!="run": return
@@ -729,13 +767,109 @@ func _physics_process(dt):
 	if screen!="run": return
 	simulate(dt,float(held("right",KEY_RIGHT))-float(held("left",KEY_LEFT)),held("gas",KEY_UP),held("stop",KEY_DOWN),held("boost",KEY_SPACE))
 
+func drive_bot(bot,i,dt,cop):
+	var previous=bot.lane
+	bot.think-=dt
+	bot.impact=maxf(0,bot.impact-dt)
+	var target=bot.cruise
+	if cop:
+		# Delayed pursuit. Neither position nor lateral velocity is copied from the player.
+		if bot.think<=0:
+			bot.think=.24
+			bot.goal=clampf(lane+turn*.75,-6.7,6.7)
+		var gap=s-bot.s
+		target=clampf(speed+(gap-5.8)*.92+1.1,0,bot.cruise)
+		if gap<4.2 or bot.impact>0: target=minf(target,maxf(0,speed-8))
+	elif i<3:
+		if bot.think<=0:
+			bot.think=.24+i*.04
+			var best=-INF
+			for road in [-6,-2,2,6]:
+				var score=85.0-abs(road-bot.lane)*2.6
+				if abs(road-lane)<2.4 and abs(s-bot.s)<9: score-=85
+				for other in rivals:
+					if other==bot or not other.car.visible: continue
+					var gap=other.s-bot.s
+					if gap> -6 and gap<75 and abs(road-other.lane)<2.45:
+						score-=80-gap
+				if score>best:
+					best=score
+					bot.goal=road
+		var bend=absf(port.heading(bot.s+38)-port.heading(bot.s))
+		target*=1.0-minf(.14,bend*.35)
+		if bot.s>length_m*.68 and bot.s<length_m*.81: target+=5.5
+		if bot.s>length_m*bot.trigger and bot.s<length_m*(bot.trigger+.11):
+			target+=8.0
+	else:
+		target=bot.cruise
+	if i<3:
+		for other in rivals:
+			if other==bot or not other.car.visible: continue
+			var gap=other.s-bot.s
+			if gap>0 and gap<24 and absf(other.lane-bot.lane)<2.05:
+				target=minf(target,other.v+maxf(0,gap-6)*.8)
+	var acceleration=bot.power*(1.0-.4*pow(minf(bot.v/bot.cruise,1.0),2))
+	if i<3 and not cop and target>bot.cruise+3: acceleration+=5.5
+	var braking=bot.v>target+2
+	bot.v=move_toward(bot.v,target,dt*(26 if braking else acceleration))
+	var steer_limit=minf(7.5,bot.v*.46)
+	var desired=clampf((bot.goal-bot.lane)*3.3,-steer_limit,steer_limit)
+	bot.vx=move_toward(bot.vx,desired,dt*24)
+	bot.lane=clampf(bot.lane+bot.vx*dt,-7,7)
+	bot.s+=dt*bot.v
+	bot.yaw=clampf((bot.lane-previous)/maxf(.01,dt*maxf(16,bot.v)),-.24,.24)
+	bot.brake=braking
+
+func collision(bot,cop):
+	var dz=bot.s-s
+	var dx=bot.lane-lane
+	var width=player.track+bot.car.track+.39
+	var length=(player.rear_z-player.front_z+bot.car.rear_z-bot.car.front_z)*.5+1.73
+	if absf(dz)>=length or absf(dx)>=width: return
+	var sign_z=1 if dz>=0 else -1
+	var sign_x=1 if dx>=0 else -1
+	var impact=0.0
+	if length-absf(dz)<width-absf(dx):
+		var overlap=length-absf(dz)
+		s-=sign_z*overlap*.45
+		bot.s+=sign_z*overlap*.55
+		impact=maxf(0,(speed-bot.v)*sign_z)
+		speed=maxf(0,speed-sign_z*impact*.56)
+		bot.v=maxf(0,bot.v+sign_z*impact*.56)
+	else:
+		var overlap=width-absf(dx)
+		lane=clampf(lane-sign_x*overlap*.5,-7.1,7.1)
+		bot.lane=clampf(lane+sign_x*width,-7.1,7.1)
+		lane=clampf(bot.lane-sign_x*width,-7.1,7.1)
+		impact=maxf(0,(lateral-bot.vx)*sign_x)
+		if bot.impact<=0:
+			kick=-sign_x*minf(6,impact*.65)
+			bot.vx+=sign_x*impact*.42
+			speed=maxf(0,speed-impact*.38)
+	if bot.impact<=0 and impact>1:
+		if cop: heat=minf(1,heat+(.1 if speed<25 else .025))
+		bot.impact=.75 if cop else .38
+		crash(impact)
+
+func crash(intensity):
+	damage=true
+	if cooldown>0: return
+	cooldown=1.1
+	shake=clampf(intensity*.007,.03,.19)
+	if data.get("sound",true) and impact_audio.stream:
+		impact_audio.volume_db=clampf(-18+intensity*.65,-17,-3)
+		impact_audio.play()
+
 func simulate(dt,steering,gas,brake,boost):
 	elapsed+=dt
 	if elapsed<0:
 		hud.refresh(goal())
 		return
 	var drift=brake and abs(steering)>.4 and speed>21
-	turn=lerpf(turn,steering,1-exp(-dt*(7+data.tune[1])*(1+driving_kit[2]*.10)))
+	var response=30.0 if steering*turn<0 else (24.0 if steering==0 else 15.0)
+	turn=lerpf(turn,steering,1-exp(-dt*(response+data.tune[1])*(1+driving_kit[2]*.10)))
+	kick*=exp(-dt*6)
+	shake*=exp(-dt*10)
 	var nitro=boost and not brake and tank>0 and speed>16
 	boosting=nitro
 	gas=gas or nitro
@@ -748,10 +882,14 @@ func simulate(dt,steering,gas,brake,boost):
 	elif speed>top: force=-6
 	speed=clampf(speed+force*dt,0,maxf(top,speed))
 	var bend=(port.heading(s+2)-port.heading(s-2))*.25
-	lane+=dt*(turn*(5+speed*.09+(3 if drift else 0))+bend*speed*speed*(.38-.043*data.tune[1])/(1+driving_kit[1]*.07+driving_kit[9]*.08))*minf(1,speed/6)
+	lateral=kick+(turn*(7.1+speed*.094+(3 if drift else 0))+bend*speed*speed*(.38-.043*data.tune[1])/(1+driving_kit[1]*.07+driving_kit[9]*.08))*minf(1,speed/6)
+	lane+=dt*lateral
 	if abs(lane)>7.1:
-		damage=true
-		speed=maxf(0,speed-dt*32)
+		if cooldown<=0:
+			crash(absf(lateral)+speed*.13)
+			kick=-signf(lane)*minf(7,absf(lateral)*.7)
+			speed*=.92
+		speed=maxf(0,speed-dt*14)
 		lane=clampf(lane,-7.1,7.1)
 	s+=speed*dt
 	cooldown-=dt
@@ -761,19 +899,11 @@ func simulate(dt,steering,gas,brake,boost):
 	for i in rivals.size():
 		var bot=rivals[i]
 		if not bot.car.visible: continue
-		if chase and i==0:
+		var cop=chase and i==0
+		drive_bot(bot,i,dt,cop)
+		if cop:
 			bot.car.police(true,elapsed)
-			bot.s=s-6.1+heat*5.7
-			bot.lane=lane+(-2.6 if lane>0 else 2.6)
 		else:
-			if i<3:
-				var target=42.0+stage*1.4-i*.95+sin(elapsed*.64+i)*1.6
-				if side_mode: target+=2.8
-				bot.v=move_toward(bot.v,target,dt*(5.1+stage*.24+(.35 if side_mode else 0.0)))
-				for traffic in rivals.slice(3):
-					if traffic.s>bot.s and traffic.s-bot.s<43 and abs(traffic.lane-bot.lane)<2:
-						bot.lane=move_toward(bot.lane,bot.lane+(-4 if bot.lane>0 else 4),dt*5)
-			bot.s+=dt*bot.v
 			if i>=3 and not bot.passed and s>=bot.s:
 				bot.passed=true
 				var gap=abs(lane-bot.lane)
@@ -784,17 +914,18 @@ func simulate(dt,steering,gas,brake,boost):
 				bot.passed=false
 				bot.s=s+245+rng.randf_range(0,57)
 				bot.lane=-6+rng.randi_range(0,3)*4
-			if i<3 and bot.s>s: rank+=1
-			if abs(bot.s-s)<4.1 and abs(bot.lane-lane)<2.06 and cooldown<=0:
-				damage=true
-				speed*=.61
-				if chase: heat+=.2
-				cooldown=1.1
-				lane=clampf(bot.lane+(2.2 if lane>bot.lane else -2.2),-7,7)
+				bot.goal=bot.lane
+				bot.vx=0.0
+		collision(bot,cop)
+		if not cop and i<3 and bot.s>s: rank+=1
 		bot.car.position=port.point(bot.s,bot.lane)
-		bot.car.rotation.y=port.heading(bot.s)
-		bot.car.animate(dt*(speed if chase and i==0 else bot.v),0,false)
-	if chase: heat=clampf(heat+dt*(29+stage*1.13-speed)*.0028,0,1)
+		bot.car.rotation.y=port.heading(bot.s)-bot.yaw
+		bot.car.animate(dt*bot.v,bot.yaw*3,bot.brake)
+	race_rank=rank
+	if chase:
+		var distance=s-rivals[0].s
+		var pressure=clampf((9-distance)/8.0,0,1)
+		heat=clampf(heat+dt*(pressure*(.25 if speed<22 else .057)-.04),0,1)
 	camera_update(dt)
 	player.animate(speed*dt,turn,brake)
 	rear_light.visible=(boosting or brake) and data.get("quality",1)>0
@@ -804,7 +935,7 @@ func simulate(dt,steering,gas,brake,boost):
 		rear_light.light_energy=(4.5+.65*sin(49*elapsed)) if boosting else 2.9
 	var status="رتبه %d از ۴"%rank
 	if limit(): status="%.1f ثانیه"%(limit()-elapsed)
-	if chase: status="تعقیب %d٪"%(heat*100)
+	if chase: status="پلیس %d متر • %d٪"%[abs(s-rivals[0].s),heat*100]
 	if side_mode:
 		if stage%3==1 and elapsed>=deadline:
 			finish(false)
@@ -829,10 +960,12 @@ func camera_update(dt):
 	port.headlamp.look_at(port.point(s+14,lane+turn*1.9,-.6))
 	player.rotation.y=port.heading(s)-turn*.115
 	var wide=data.get("wide",false)
-	var pos=port.point(s-(7.6 if wide else 5.85),lane*.96,2.85 if wide else 2.05) + Vector3.UP*minf(1,speed/50)*.012*sin(47*elapsed)
+	var offset=(clampf(s-rivals[0].s+6,11.8,15.0) if is_chase() else (7.6 if wide else 5.85))
+	var height=(offset*.43 if is_chase() else (2.85 if wide else 2.05))
+	var pos=port.point(s-offset,lane*.92,height)+Vector3(sin(elapsed*123),cos(elapsed*91),0)*shake + Vector3.UP*minf(1,speed/50)*.012*sin(47*elapsed)
 	cam.position=cam.position.lerp(pos,1-exp(-dt*17)) if dt else pos
-	cam.look_at(port.point(s+7,lane*.82,.79))
-	var target_fov=51+speed*.108+(6 if boosting else 0)
+	cam.look_at(port.point(s+(3 if is_chase() else 7),lane*.82,.79))
+	var target_fov=(59 if is_chase() else 51)+speed*.108+(6 if boosting else 0)
 	cam.fov=lerpf(cam.fov,target_fov,1-exp(-dt*8)) if dt else target_fov
 
 func finish(win):
@@ -873,6 +1006,8 @@ func finish(win):
 		if not damage:
 			coins+=income(stage)/2
 			bonus_text+="  •  بدون برخورد" if touring else "بدون برخورد"
+	if (not side_mode and stage%3==0) or (side_mode and stage%3==2):
+		bonus_text="رتبه %d از %d"%( [race_rank,2 if side_mode else 4] )+("  •  "+bonus_text if bonus_text else "")
 	data.cash+=coins
 	offer=ceili(income(stage)*.5) if coins else 0
 	last_result=("پیروز شدی" if win else "این بار نشد")+"   •   "+money(coins)+" سکه"
@@ -898,27 +1033,24 @@ func result():
 	button("خانه",24,452,201,home)
 	button("نقشه مراحل",239,452,207,stage_map)
 	notice.text=best_text
-	if not side_mode and data.level in LOCK and not data.owned.has(LOCK.find(data.level)):
+	if not side_mode and data.level in LOCK and unlocked(LOCK.find(data.level)) and not data.owned.has(LOCK.find(data.level)):
 		notice.text="قابل خرید در نمایشگاه  •  "+MODELS[LOCK.find(data.level)]
 
 var engine_audio=AudioStreamPlayer.new()
 var orbit=0.0
 func audio_setup():
-	var wave=AudioStreamWAV.new()
-	wave.mix_rate=22050
-	wave.format=AudioStreamWAV.FORMAT_16_BITS
-	wave.loop_mode=AudioStreamWAV.LOOP_FORWARD
-	wave.loop_end=22050
-	var samples=PackedByteArray()
-	samples.resize(44100)
-	for i in 22050:
-		var phase=TAU*i/22050
-		var cycle=phase*48+.15*sin(phase*24)
-		var pulse=sin(cycle)+.48*sin(cycle*2)+.32*sin(cycle*3)+.12*sin(cycle*6)+.14*sin(phase*24)
-		samples.encode_s16(i*2,int(12500*pulse))
-	wave.data=samples
-	engine_audio.stream=wave
-	add_child(engine_audio)
+	for item in [[engine_audio,"motor"],[road_audio,"wind"],[tyre_audio,"skid"],[impact_audio,"hit"]]:
+		var source=AudioStreamOggVorbis.load_from_file("res://media/"+item[1]+".ogg")
+		source.loop=item[1]!="hit"
+		item[0].stream=source
+		item[0].volume_db=-50
+		add_child(item[0])
+
+func mix_layer(channel,level,pitch,dt):
+	if not channel.playing and level> -48: channel.play()
+	channel.pitch_scale=lerpf(channel.pitch_scale,pitch,1-exp(-dt*17))
+	channel.volume_db=lerpf(channel.volume_db,level,1-exp(-dt*14))
+	if channel.volume_db< -48 and channel.playing: channel.stop()
 
 func _process(dt):
 	if screen in ["garage","performance","confirm","parts"]:
@@ -940,14 +1072,19 @@ func _process(dt):
 				cam.look_at(Vector3(-.52,1.08,0))
 				bay.bench.rotation.y=sin(orbit*4)*.52
 	if screen!="run" or not data.get("sound",true):
-		if engine_audio.playing: engine_audio.stop()
+		for sound in [engine_audio,road_audio,tyre_audio,impact_audio]:
+			if sound.playing: sound.stop()
 		return
-	if not engine_audio.playing: engine_audio.play()
 	var fraction=clampf(speed/maximum(data.car),0,.999)
 	var gear=mini(5,int(fraction*6))
-	var rpm=1.0+1.6*minf(1,fraction*6)+1.2*(fraction*6-gear)
-	engine_audio.pitch_scale=lerpf(engine_audio.pitch_scale,rpm,1-exp(-dt*12))
-	engine_audio.volume_db=-17 if held("gas",KEY_UP) else -25
+	var power=held("gas",KEY_UP) or boosting
+	var braking=held("stop",KEY_DOWN)
+	var rpm=.57+.40*minf(1,fraction*6)+.61*(fraction*6-gear)
+	var tone=[1.11,.96,.91,1.14,1.18,1.07,1.03,1.12,1.16,.85][data.car]
+	mix_layer(engine_audio,(-5 if power else -13)-int(braking)*4,rpm*tone*(1.06 if power else .96),dt)
+	mix_layer(road_audio,lerpf(-51,-7,clampf(speed/69,0,1)),.76+speed*.006,dt)
+	var slip=braking and speed>9 or abs(turn)>.86 and speed>57
+	mix_layer(tyre_audio,(-11 if braking else -20) if slip else -55,.86+minf(speed/210,.37),dt)
 
 func credits():
 	panel("credits","سازندگان مدل‌ها")
